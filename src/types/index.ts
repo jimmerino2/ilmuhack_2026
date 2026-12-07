@@ -47,6 +47,19 @@ export interface Lesson {
   questionsForOwner: string[]; // facts the AI refused to guess
   createdAt: string;
   updatedAt?: string; // used as the &v= cache-buster on /api/audio
+  video?: LessonVideo;
+}
+
+// AI cartoon video of the steps. The MP4 lives in the store as blob `video-<jobId>.mp4`.
+export interface LessonVideo {
+  jobId: string;
+  status: "queued" | "in_progress" | "completed" | "failed";
+  progress?: number; // 0–100 while generating
+  seconds: number;
+  stepsHash: string; // hash of the step texts it was made from
+  error?: string;
+  createdAt: string;
+  completedAt?: string;
 }
 
 export type BriefingReason =
@@ -115,6 +128,7 @@ export type ErrorCode =
   | "CONFLICT"
   | "UNSUPPORTED_LANGUAGE"
   | "NO_TTS_PROVIDER"
+  | "NO_VIDEO_PROVIDER"
   | "INTERNAL";
 
 export type ApiSuccess<T> = { ok: true; data: T };

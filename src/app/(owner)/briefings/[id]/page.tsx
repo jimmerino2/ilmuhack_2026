@@ -8,6 +8,7 @@ import { SpeakButton } from "@/components/SpeakButton";
 import { Cat } from "@/components/Cat";
 import { BackIcon, CategoryTile, CATEGORY_STYLE, TrashIcon } from "@/components/icons";
 import { MicButton } from "@/components/owner/MicButton";
+import { VideoCard } from "@/components/owner/VideoCard";
 import { useAction, useLoad, useOwner } from "@/components/owner/OwnerProvider";
 import { ErrorBox, Loading, Pill, type Lesson, type StallData, type WorkerWithStatus } from "@/components/owner/ui";
 import type { SpeakableLesson } from "@/lib/speech";
@@ -161,6 +162,7 @@ function Editor({
 
       {/* Always below the steps. Steps are not typed over: this is how a wrong one gets fixed. */}
       <Reply lesson={lesson} />
+      <VideoCard lessonId={lesson.id} published={lesson.status === "published"} />
 
       <ErrorBox error={error} />
       <div style={{ flex: 1 }} />

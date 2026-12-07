@@ -132,6 +132,15 @@
       },
       {
         "stepNo": 5,
+        "text": "Tell the owner: cash or e-wallet.",
+        "icon": "🗣️",
+        "translations": {
+          "en": "Tell the owner: cash or e-wallet.",
+          "ms": "Beritahu pemilik: tunai atau e-dompet."
+        }
+      },
+      {
+        "stepNo": 6,
         "text": "Collect the amount on the price clip.",
         "icon": "💰",
         "translations": {
@@ -140,21 +149,12 @@
         }
       },
       {
-        "stepNo": 6,
+        "stepNo": 7,
         "text": "Listen to the soundbox for the amount received.",
         "icon": "🔔",
         "translations": {
           "en": "Listen to the soundbox for the amount received.",
           "ms": "Dengar soundbox untuk jumlah yang diterima."
-        }
-      },
-      {
-        "stepNo": 7,
-        "text": "Tell the owner: cash or e-wallet.",
-        "icon": "🗣️",
-        "translations": {
-          "en": "Tell the owner: cash or e-wallet.",
-          "ms": "Beritahu pemilik: tunai atau e-dompet."
         }
       }
     ],
@@ -267,6 +267,15 @@
     "steps": [
       {
         "stepNo": 1,
+        "text": "Wear your gloves during prep.",
+        "icon": "🧤",
+        "translations": {
+          "en": "Wear your gloves during prep.",
+          "ms": "Pakai sarung tangan semasa penyediaan."
+        }
+      },
+      {
+        "stepNo": 2,
         "text": "Wash the vegetables.",
         "icon": "🥬",
         "translations": {
@@ -275,21 +284,12 @@
         }
       },
       {
-        "stepNo": 2,
+        "stepNo": 3,
         "text": "Cut the vegetables.",
         "icon": "🔪",
         "translations": {
           "en": "Cut the vegetables.",
           "ms": "Potong sayur."
-        }
-      },
-      {
-        "stepNo": 3,
-        "text": "Wear your gloves during prep.",
-        "icon": "🧤",
-        "translations": {
-          "en": "Wear your gloves during prep.",
-          "ms": "Pakai sarung tangan semasa penyediaan."
         }
       }
     ],
@@ -311,6 +311,15 @@
     "steps": [
       {
         "stepNo": 1,
+        "text": "Wear your gloves during prep.",
+        "icon": "🧤",
+        "translations": {
+          "en": "Wear your gloves during prep.",
+          "ms": "Pakai sarung tangan semasa penyediaan."
+        }
+      },
+      {
+        "stepNo": 2,
         "text": "Wash the poultry.",
         "icon": "🍗",
         "translations": {
@@ -319,21 +328,12 @@
         }
       },
       {
-        "stepNo": 2,
+        "stepNo": 3,
         "text": "Cut the poultry.",
         "icon": "🔪",
         "translations": {
           "en": "Cut the poultry.",
           "ms": "Potong unggas."
-        }
-      },
-      {
-        "stepNo": 3,
-        "text": "Wear your gloves during prep.",
-        "icon": "🧤",
-        "translations": {
-          "en": "Wear your gloves during prep.",
-          "ms": "Pakai sarung tangan semasa penyediaan."
         }
       }
     ],

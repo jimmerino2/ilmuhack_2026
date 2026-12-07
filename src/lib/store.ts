@@ -465,6 +465,60 @@ export function remove<C extends CollectionName>(c: C, key: string): Promise<boo
   return driver().del(c, key);
 }
 
+// ---- blobs (binary files, e.g. briefing videos) ----
+// Redis: base64 in chunks under <prefix>:blob:<name>:<i>, plus a count key. Chunks keep each
+// request well under Upstash's request-size limit. File driver: data/runtime/blobs/<name>.
+const BLOB_CHUNK = 700_000; // base64 chars per chunk (~512 KB of video)
+const blobName = (name: string) => {
+  if (!/^[A-Za-z0-9_.-]+$/.test(name)) throw new Error(`bad blob name: ${name}`);
+  return name;
+};
+const blobKey = (name: string) => `${storePrefix()}${isDemo() ? "-demo" : ""}:blob:${blobName(name)}`;
+const blobFile = (name: string) => path.join(RUNTIME_DIR(), "blobs", blobName(name));
+
+export async function putBlob(name: string, data: Buffer): Promise<void> {
+  if (process.env.STORE_DRIVER !== "redis") {
+    await fs.mkdir(path.dirname(blobFile(name)), { recursive: true });
+    await fs.writeFile(blobFile(name), data);
+    return;
+  }
+  const r = getRedis();
+  const key = blobKey(name);
+  const b64 = data.toString("base64");
+  const n = Math.ceil(b64.length / BLOB_CHUNK);
+  for (let i = 0; i < n; i++) await r.set(`${key}:${i}`, b64.slice(i * BLOB_CHUNK, (i + 1) * BLOB_CHUNK));
+  await r.set(key, String(n)); // written last: a half-written blob is never readable
+}
+
+export async function getBlob(name: string): Promise<Buffer | undefined> {
+  if (process.env.STORE_DRIVER !== "redis") {
+    try {
+      return await fs.readFile(blobFile(name));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw e;
+    }
+  }
+  const r = getRedis();
+  const key = blobKey(name);
+  const n = Number(await r.get<string>(key));
+  if (!n) return undefined;
+  const parts = await r.mget<string[]>(...Array.from({ length: n }, (_, i) => `${key}:${i}`));
+  if (parts.some((p) => typeof p !== "string")) return undefined;
+  return Buffer.from(parts.join(""), "base64");
+}
+
+export async function removeBlob(name: string): Promise<void> {
+  if (process.env.STORE_DRIVER !== "redis") {
+    await fs.rm(blobFile(name), { force: true });
+    return;
+  }
+  const r = getRedis();
+  const key = blobKey(name);
+  const n = Number(await r.get<string>(key));
+  await r.del(key, ...Array.from({ length: n || 0 }, (_, i) => `${key}:${i}`));
+}
+
 // Replace the whole record by key (last write wins). Used for closing checks and the profile.
 export async function upsert<C extends CollectionName>(c: C, input: NewItem<C>): Promise<Item<C>> {
   const { key, item } = prepareNew(c, input);
