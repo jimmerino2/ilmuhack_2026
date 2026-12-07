@@ -3,15 +3,16 @@
 import { z } from "zod";
 import { ApiError } from "./api";
 import { today } from "./dates";
-import { audioUrl, generateBriefings, markUnderstood, startBriefing, todaysBriefingFor } from "./briefings";
+import { generateBriefings, markUnderstood, startBriefing, todaysBriefingFor } from "./briefings";
 import { localizeLesson, requireLesson } from "./lessons";
 import { confirmMistake, deleteMistake, parseAndDraftMistake, saveClosingCheck } from "./mistakes";
 import { hygieneItems, mistakeTypes } from "./static";
 import * as store from "./store";
 import {
-  appUrl, briefingLink, downloadMedia, freeformWindowOpen, inReplyHours,
+  downloadMedia, freeformWindowOpen, inReplyHours,
   sendAudio, sendButtons, sendImage, sendText,
 } from "./whatsapp";
+import { absoluteUrl, audioLink, briefingLink } from "./urls";
 import { transcribe } from "@/lib/ai/transcribe";
 import { isOptInReply, joinConfirmedText } from "./waText";
 import type { Worker } from "@/types";
@@ -106,10 +107,10 @@ async function sendBriefingPack(worker: Worker): Promise<void> {
 
   for (const s of lesson.steps) {
     const text = `${s.icon ?? "▪️"} ${s.stepNo}. ${s.text}`;
-    if (s.imageUrl) await sendImage(to, s.imageUrl.startsWith("http") ? s.imageUrl : `${appUrl()}${s.imageUrl}`, text);
+    if (s.imageUrl) await sendImage(to, absoluteUrl(s.imageUrl), text);
     else await sendText(to, text);
   }
-  await sendAudio(to, `${appUrl()}${audioUrl(lesson.id, "all", lang, lesson.updatedAt ?? lesson.createdAt)}`);
+  await sendAudio(to, audioLink(lesson.id, "all", lang, lesson.updatedAt ?? lesson.createdAt));
   await sendButtons(to, `🔗 ${link}`, [
     { id: "UNDERSTOOD", title: pick(BTN.understood, lang) },
     { id: "DONT_UNDERSTAND", title: pick(BTN.dont, lang) },

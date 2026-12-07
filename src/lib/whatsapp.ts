@@ -8,8 +8,6 @@ const GRAPH = () => `https://graph.facebook.com/${API_VERSION()}`;
 
 export const isLive = () => !!process.env.WA_TOKEN && !!process.env.WA_PHONE_NUMBER_ID;
 
-export const appUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
-export const briefingLink = (token: string) => `${appUrl()}/b/${token}`;
 
 // ---- timing rules (AGENTS.md WhatsApp rules) ----
 const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));

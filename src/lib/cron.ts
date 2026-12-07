@@ -1,8 +1,9 @@
 import { today } from "./dates";
 import { generateBriefings } from "./briefings";
 import * as store from "./store";
+import { briefingLink } from "./urls";
 import {
-  briefingLink, inBriefingWindow, isLive, sendButtons, sendTemplate,
+  inBriefingWindow, isLive, sendButtons, sendTemplate,
 } from "./whatsapp";
 
 export interface SendResult {

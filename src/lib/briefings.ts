@@ -6,7 +6,8 @@ import { pickLesson } from "./scheduler";
 import * as store from "./store";
 import { hygieneItems, mistakeTypes } from "./static";
 import { computeStreak } from "./streak";
-import type { Briefing, Lang, Worker } from "@/types";
+import { audioPath } from "./urls";
+import type { Briefing, Worker } from "@/types";
 
 export type BriefingStatus = "completed" | "started" | "sent" | "not_sent";
 
@@ -75,8 +76,6 @@ async function requireByToken(token: string): Promise<{ briefing: Briefing; work
   return { briefing, worker };
 }
 
-export const audioUrl = (lessonId: string, step: number | "all", lang: Lang, v?: string) =>
-  `/api/audio?lesson=${encodeURIComponent(lessonId)}&step=${step}&lang=${lang}${v ? `&v=${encodeURIComponent(v)}` : ""}`;
 
 // Only this briefing's worker and lesson are returned: a token must never expose anyone else's data.
 export async function workerView(token: string) {
@@ -101,7 +100,7 @@ export async function workerView(token: string) {
         text: s.text,
         icon: s.icon ?? null,
         imageUrl: s.imageUrl ?? null,
-        audioUrl: audioUrl(lesson.id, s.stepNo, worker.language, v),
+        audioUrl: audioPath(lesson.id, s.stepNo, worker.language, v),
       })),
     },
     streak: computeStreak(worker, mistakes, checks, today()),
