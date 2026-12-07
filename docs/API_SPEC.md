@@ -13,7 +13,7 @@ Priority: **P0** = needed for the demo · **P1** = makes the WhatsApp flow work 
 // success
 { "ok": true, "data": ... }
 // error
-{ "ok": false, "error": { "code": "NOT_FOUND" | "VALIDATION" | "UNAUTHORIZED" | "AI_ERROR" | "CONFLICT" | "UNSUPPORTED_LANGUAGE" | "NO_TTS_PROVIDER" | "INTERNAL", "message": string } }
+{ "ok": false, "error": { "code": "NOT_FOUND" | "VALIDATION" | "UNAUTHORIZED" | "AI_ERROR" | "CONFLICT" | "UNSUPPORTED_LANGUAGE" | "NO_TTS_PROVIDER" | "NO_VIDEO_PROVIDER" | "INTERNAL", "message": string } }
 ```
 
 - **Owner endpoints:** header `x-owner-token: <OWNER_TOKEN>` (from env). Keep it simple: one stall, one owner. `OWNER_TOKEN` defaults to `1234` when unset.
@@ -62,6 +62,8 @@ Starter lessons from `starter-lessons.json` are copied into the `lessons` collec
 
 Audio is **not stored**. `GET /api/audio` generates TTS on demand and returns it with a long cache header (§3.8).
 
+**Blobs** (binary files: lesson videos) go through `putBlob(name, buffer)`, `getBlob(name)`, `removeBlob(name)` in `lib/store.ts`. Redis: base64 split into ~700 KB chunks at `${STORE_PREFIX}:blob:<name>:<i>`, with the chunk count at `${STORE_PREFIX}:blob:<name>` (written last, so a half-written blob is never read). File driver: `data/runtime/blobs/<name>`. A lesson video is blob `video-<jobId>.mp4`.
+
 ---
 
 ## 3. Types
@@ -97,6 +99,15 @@ interface Lesson {
   steps: LessonStep[];
   questionsForOwner: string[];                   // facts the AI refused to guess
   createdAt: string;
+  video?: LessonVideo;                           // AI how-to video (§4.3)
+}
+
+interface LessonVideo {
+  jobId: string;                                 // video service job id; MP4 stored as blob video-<jobId>.mp4
+  status: "queued" | "in_progress" | "completed" | "failed";
+  progress?: number; seconds: number;
+  stepsHash: string;                             // hash of the step texts it was made from
+  error?: string; createdAt: string; completedAt?: string;
 }
 
 type BriefingReason = "pin" | "mistake" | "dont_understand" | "starter" | "rotation";
@@ -170,6 +181,9 @@ interface FeedbackDraft {
 | P0 | POST | `/api/lessons/:id/publish` | – | translates into every active worker language → `status: "published"` |
 | P1 | DELETE | `/api/lessons/:id` | – | `{ deleted: true }` |
 | P1 | POST | `/api/lessons/:id/translate` | `{ langs?: Lang[], force?: boolean }` | `{ lesson, translated: Lang[], skipped: Lang[], failed: [{ lang, error }] }`. Translates title + steps into each language in parallel; default `langs` = every active worker's language. Without `force`, only languages that are missing (or hold mock `[xx] …` text) are translated. English (the source) is always skipped. All requested languages failed → `502 AI_ERROR`; partial failure → 200 with `failed` |
+| P2 | GET | `/api/lessons/:id/video` | – | `VideoStatus = { video: LessonVideo \| null, matchesSteps: boolean, url: string \| null }`. While the job is `queued`/`in_progress`, each call polls the video service once; on `completed` it downloads the MP4 into the store (blob) and sets `url`. `matchesSteps` = the video was made from the current step texts |
+| P2 | POST | `/api/lessons/:id/video` | – | `VideoStatus`. Starts an AI cartoon video of the **published** steps (draft → `400 VALIDATION`). A job already running is returned instead of starting a second one. The previous video's blob is removed. No `LLM_API_KEY` → `422 NO_VIDEO_PROVIDER` |
+| P2 | GET | `/api/lessons/:id/video/content` | `?v=<jobId>` (`&demo=1` in the demo sandbox) | `video/mp4`, public (opened in an iframe, which can't send the owner header). Only the lesson's current video is served; supports `Range` (206) for iPhone Safari. Long immutable cache when `v` is given |
 | P1 | POST | `/api/lessons/:id/answer` | `{ answers: [{ question, answer }] }` (1–20) **or** `{ reply }`: one free-form message that answers any open questions or asks for step changes; it closes every earlier question and asks no new ones (only a number or Chinese term nobody gave is still flagged) | `Lesson`: regenerated with the answers. Answered questions are removed (matched case- and space-insensitively), open and new ones stay. Answers are appended to `sourceText`. Translations are kept only for unchanged steps. **Always back to `status: "draft"`**, even if it was published. Blank answers don't count; all blank → 400 |
 
 `generate` pipeline: (audio → speech-to-text) → LLM with the **full Stall Profile** + the grounding rules → `{ title, category, steps[{text, icon}], questionsForOwner[] }`.
@@ -373,6 +387,8 @@ LLM_API_KEY=            # empty = mock AI
 LLM_MODEL=              # default gpt-4o-mini
 LLM_VISION_MODEL=       # for readMenu (menu photo); default LLM_MODEL
 LLM_JSON_MODE=          # false if the server rejects response_format (auto-detected too)
+VIDEO_MODEL=            # lesson videos via LLM_BASE_URL /v1/videos; default byteplus/seedance-2-0-mini
+VIDEO_SIZE=             # default 864x496 (480p 16:9)
 ELEVENLABS_API_KEY=     # speech-to-text (ElevenLabs Scribe); used before STT_API_KEY
 STT_API_KEY=            # OpenAI-compatible alternative; both empty = mock transcription
 STT_BASE_URL=           # default OpenAI

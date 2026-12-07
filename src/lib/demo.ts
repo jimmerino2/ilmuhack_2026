@@ -16,5 +16,6 @@ export function isDemoRequest(req: Request): boolean {
   if (req.headers.get("x-owner-token") === DEMO_KEY) return true;
   const { pathname, searchParams } = new URL(req.url);
   if (pathname.startsWith(`/api/b/${DEMO_TOKEN_PREFIX}`)) return true;
-  return pathname === "/api/audio" && searchParams.get("demo") === "1";
+  const publicMedia = pathname === "/api/audio" || /^\/api\/lessons\/[^/]+\/video\/content$/.test(pathname);
+  return publicMedia && searchParams.get("demo") === "1";
 }

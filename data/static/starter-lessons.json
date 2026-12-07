@@ -197,6 +197,20 @@
       },
       {
         "stepNo": 5,
+        "text": "Tell the owner: cash or e-wallet.",
+        "icon": "🗣️",
+        "translations": {
+          "en": "Tell the owner: cash or e-wallet.",
+          "ms": "Beritahu pemilik: tunai atau e-dompet.",
+          "bn": "মালিককে জানান: নগদ নাকি ই-ওয়ালেট।",
+          "id": "Beritahu pemilik: tunai atau e-dompet.",
+          "my": "ငွေသား သို့မဟုတ် e-wallet ဖြစ်ကြောင်း ပိုင်ရှင်အားပြောပါ",
+          "ne": "मालिकलाई नगद वा ई-वालेट भन्नुहोस्।",
+          "zh": "告知老闆現金或電子錢包"
+        }
+      },
+      {
+        "stepNo": 6,
         "text": "Collect the amount on the price clip.",
         "icon": "💰",
         "translations": {
@@ -210,7 +224,7 @@
         }
       },
       {
-        "stepNo": 6,
+        "stepNo": 7,
         "text": "Listen to the soundbox for the amount received.",
         "icon": "🔔",
         "translations": {
@@ -221,20 +235,6 @@
           "my": "Soundbox မှ ငွေပမာဏကို နားထောင်ပါ",
           "ne": "साउन्डबक्सको भुक्तानी रकम सुन्नुहोस्।",
           "zh": "聽收款機確認金額"
-        }
-      },
-      {
-        "stepNo": 7,
-        "text": "Tell the owner: cash or e-wallet.",
-        "icon": "🗣️",
-        "translations": {
-          "en": "Tell the owner: cash or e-wallet.",
-          "ms": "Beritahu pemilik: tunai atau e-dompet.",
-          "bn": "মালিককে জানান: নগদ নাকি ই-ওয়ালেট।",
-          "id": "Beritahu pemilik: tunai atau e-dompet.",
-          "my": "ငွေသား သို့မဟုတ် e-wallet ဖြစ်ကြောင်း ပိုင်ရှင်အားပြောပါ",
-          "ne": "मालिकलाई नगद वा ई-वालेट भन्नुहोस्।",
-          "zh": "告知老闆現金或電子錢包"
         }
       }
     ],
@@ -397,6 +397,20 @@
     "steps": [
       {
         "stepNo": 1,
+        "text": "Wear your gloves during prep.",
+        "icon": "🧤",
+        "translations": {
+          "en": "Wear your gloves during prep.",
+          "ms": "Pakai sarung tangan semasa penyediaan.",
+          "bn": "প্রস্তুতির সময় গ্লাভস পরুন।",
+          "ne": "तयारी गर्दा पन्जा लगाउनुहोस्।",
+          "id": "Pakai sarung tangan saat persiapan.",
+          "my": "ပြင်ဆင်ချိန်တွင် လက်အိတ် ဝတ်ဆင်ပါ။",
+          "zh": "準備時請戴手套"
+        }
+      },
+      {
+        "stepNo": 2,
         "text": "Wash the vegetables.",
         "icon": "🥬",
         "translations": {
@@ -410,7 +424,7 @@
         }
       },
       {
-        "stepNo": 2,
+        "stepNo": 3,
         "text": "Cut the vegetables.",
         "icon": "🔪",
         "translations": {
@@ -421,20 +435,6 @@
           "id": "Potong sayuran.",
           "my": "ဟင်းသီးဟင်းရွက်များကို လှီးဖြတ်ပါ။",
           "zh": "切蔬菜"
-        }
-      },
-      {
-        "stepNo": 3,
-        "text": "Wear your gloves during prep.",
-        "icon": "🧤",
-        "translations": {
-          "en": "Wear your gloves during prep.",
-          "ms": "Pakai sarung tangan semasa penyediaan.",
-          "bn": "প্রস্তুতির সময় গ্লাভস পরুন।",
-          "ne": "तयारी गर्दा पन्जा लगाउनुहोस्।",
-          "id": "Pakai sarung tangan saat persiapan.",
-          "my": "ပြင်ဆင်ချိန်တွင် လက်အိတ် ဝတ်ဆင်ပါ။",
-          "zh": "準備時請戴手套"
         }
       }
     ],
@@ -461,6 +461,20 @@
     "steps": [
       {
         "stepNo": 1,
+        "text": "Wear your gloves during prep.",
+        "icon": "🧤",
+        "translations": {
+          "en": "Wear your gloves during prep.",
+          "ms": "Pakai sarung tangan semasa penyediaan.",
+          "zh": "處理時請戴手套",
+          "my": "ပြင်ဆင်ချိန်တွင် လက်အိတ်ဝတ်ပါ။",
+          "ne": "तयारी गर्दा पन्जा लगाउनुहोस्।",
+          "id": "Pakai sarung tangan saat persiapan.",
+          "bn": "প্রস্তুতির সময় গ্লাভস পরুন।"
+        }
+      },
+      {
+        "stepNo": 2,
         "text": "Wash the poultry.",
         "icon": "🍗",
         "translations": {
@@ -474,7 +488,7 @@
         }
       },
       {
-        "stepNo": 2,
+        "stepNo": 3,
         "text": "Cut the poultry.",
         "icon": "🔪",
         "translations": {
@@ -485,20 +499,6 @@
           "ne": "कुखुराको मासु काट्नुहोस्।",
           "id": "Potong ayam.",
           "bn": "পোল্ট্রি কেটে নিন।"
-        }
-      },
-      {
-        "stepNo": 3,
-        "text": "Wear your gloves during prep.",
-        "icon": "🧤",
-        "translations": {
-          "en": "Wear your gloves during prep.",
-          "ms": "Pakai sarung tangan semasa penyediaan.",
-          "zh": "處理時請戴手套",
-          "my": "ပြင်ဆင်ချိန်တွင် လက်အိတ်ဝတ်ပါ။",
-          "ne": "तयारी गर्दा पन्जा लगाउनुहोस्।",
-          "id": "Pakai sarung tangan saat persiapan.",
-          "bn": "প্রস্তুতির সময় গ্লাভস পরুন।"
         }
       }
     ],
