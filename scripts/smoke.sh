@@ -41,6 +41,13 @@ check "GET /api/health" GET /api/health "" none
 expect "health lists mock flags" '"mock":{'
 # No TTS key: /api/audio must refuse (422 NO_TTS_PROVIDER) instead of sending silence.
 echo "$OUT" | grep -q '"tts":true' && TTS_NONE=1 || TTS_NONE=0
+# Live WhatsApp keys: the smoke worker has a random phone number, so never call the endpoints that
+# send real messages (invite, briefing send) unless SMOKE_ALLOW_LIVE_WA=1 is set on purpose.
+if echo "$OUT" | grep -q '"whatsapp":false' && [ "${SMOKE_ALLOW_LIVE_WA:-0}" != 1 ]; then
+  WA_LIVE=1; echo "NOTE   WhatsApp is LIVE on this server: skipping invite and briefing send (SMOKE_ALLOW_LIVE_WA=1 to include)"
+else
+  WA_LIVE=0
+fi
 check "GET /api/auth/check" GET /api/auth/check
 status "GET /api/auth/check without token -> 401" 401 "$BASE/api/auth/check"
 
@@ -49,8 +56,10 @@ check "GET /api/workers" GET /api/workers
 check "POST /api/workers" POST /api/workers "{\"name\":\"Smoke\",\"phone\":\"6019${RANDOM}${RANDOM}\",\"language\":\"en\"}"
 WID=$(field id)
 check "PATCH /api/workers/:id" PATCH "/api/workers/$WID" '{"optedIn":true}'
-check "POST /api/workers/:id/invite" POST "/api/workers/$WID/invite"
-expect "invite returns a wa.me link" '"waLink":"https://wa.me/'
+if [ "$WA_LIVE" = 0 ]; then
+  check "POST /api/workers/:id/invite" POST "/api/workers/$WID/invite"
+  expect "invite returns a wa.me link" '"waLink":"https://wa.me/'
+fi
 
 check "GET /api/lessons" GET "/api/lessons?status=published"
 check "GET /api/lessons/:id?lang=ms" GET "/api/lessons/l_cup_clip?lang=ms"
@@ -82,8 +91,10 @@ expect "briefings include waShareLink" '"waShareLink":"https://wa.me/'
 BROW=$(echo "$OUT" | sed 's/},{/}\n{/g' | grep "\"workerId\":\"$WID\"")
 BT=$(echo "$BROW" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 BID=$(echo "$BROW" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | head -1)
-check "POST /api/briefings/:id/send" POST "/api/briefings/$BID/send"
-expect "send returns waShareLink" '"waShareLink":"https://wa.me/'
+if [ "$WA_LIVE" = 0 ]; then
+  check "POST /api/briefings/:id/send" POST "/api/briefings/$BID/send"
+  expect "send returns waShareLink" '"waShareLink":"https://wa.me/'
+fi
 if [ -n "$BT" ]; then
   check "GET /api/b/:token" GET "/api/b/$BT" "" none
   expect "worker view has browser-speech text" '"speak":{"text":'
