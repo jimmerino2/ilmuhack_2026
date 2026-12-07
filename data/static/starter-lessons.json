@@ -180,6 +180,7 @@
     "status": "published",
     "isStarter": true,
     "starterOrder": 3,
+    "mistakeTypeId": "wrong_dish",
     "steps": [
       {
         "stepNo": 1,

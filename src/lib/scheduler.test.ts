@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pickLesson, type SchedulerContext } from "./scheduler";
+import { mistakeTypes, starterLessons } from "./static";
 import type { Briefing, Lesson, Mistake, Worker } from "@/types";
 
 const worker: Worker = {
@@ -117,5 +118,22 @@ describe("pickLesson", () => {
   it("never picks drafts, and returns null with no published lessons", () => {
     const ctx = { ...base, lessons: [lesson("l_d", { status: "draft" })] };
     expect(pickLesson(worker, ctx)).toBeNull();
+  });
+
+  it("2. a confirmed wrong_dish mistake yesterday picks the look-alike dishes lesson", () => {
+    const ctx: SchedulerContext = {
+      ...base,
+      lessons: starterLessons,
+      mistakes: [mistake({ mistakeTypeId: "wrong_dish" })],
+      mistakeTypes,
+    };
+    expect(pickLesson(worker, ctx)).toEqual({ lessonId: "l_lookalike", reason: "mistake" });
+  });
+
+  it("2. wrong_customer and wrong_price still map to l_cup_clip", () => {
+    for (const mistakeTypeId of ["wrong_customer", "wrong_price"]) {
+      const ctx: SchedulerContext = { ...base, lessons: starterLessons, mistakes: [mistake({ mistakeTypeId })], mistakeTypes };
+      expect(pickLesson(worker, ctx)?.lessonId).toBe("l_cup_clip");
+    }
   });
 });

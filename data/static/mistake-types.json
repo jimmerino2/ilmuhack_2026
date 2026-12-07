@@ -1,7 +1,32 @@
 [
-  { "id": "wrong_customer", "label": "Wrong customer", "lessonId": "l_cup_clip" },
-  { "id": "wrong_price", "label": "Wrong price", "lessonId": "l_cup_clip" },
-  { "id": "hygiene", "label": "Hygiene", "lessonId": "l_hygiene_kit" },
-  { "id": "prep", "label": "Prep", "lessonId": "l_veg_prep" },
-  { "id": "cleaning", "label": "Cleaning", "lessonId": "l_cleaning" }
+  {
+    "id": "wrong_customer",
+    "label": "Wrong customer",
+    "lessonId": "l_cup_clip"
+  },
+  {
+    "id": "wrong_price",
+    "label": "Wrong price",
+    "lessonId": "l_cup_clip"
+  },
+  {
+    "id": "wrong_dish",
+    "label": "Served wrong dish",
+    "lessonId": "l_lookalike"
+  },
+  {
+    "id": "hygiene",
+    "label": "Hygiene",
+    "lessonId": "l_hygiene_kit"
+  },
+  {
+    "id": "prep",
+    "label": "Prep",
+    "lessonId": "l_veg_prep"
+  },
+  {
+    "id": "cleaning",
+    "label": "Cleaning",
+    "lessonId": "l_cleaning"
+  }
 ]

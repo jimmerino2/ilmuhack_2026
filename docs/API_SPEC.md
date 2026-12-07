@@ -32,7 +32,7 @@ data/
     stall.json            # Stall Profile (from Stall_Profile_Miao_Miao.md), menu, hours
     languages.json        # supported languages + labels
     hygiene.json          # hygiene checklist items with translations
-    mistake-types.json    # wrong_customer, wrong_price, hygiene, prep, cleaning → linked lessonId
+    mistake-types.json    # wrong_customer, wrong_price, wrong_dish, hygiene, prep, cleaning → linked lessonId (wrong_customer and wrong_price → l_cup_clip, wrong_dish → l_lookalike)
     starter-lessons.json  # seed lessons (published), with translations
   runtime/                # written by the app
     workers.json  lessons.json  briefings.json  mistakes.json
