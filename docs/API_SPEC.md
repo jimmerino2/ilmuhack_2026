@@ -37,6 +37,7 @@ data/
   runtime/                # written by the app
     workers.json  lessons.json  briefings.json  mistakes.json
     closing-checks.json  pins.json  feedback.json
+    stall-profile.json    # one record (id "profile"): owner-approved profile saved by PUT /api/stall/profile; overrides stall.json
 ```
 
 `lib/store.ts` exposes `getAll(collection)`, `getById`, `insert`, `update`, `remove`, with two drivers:

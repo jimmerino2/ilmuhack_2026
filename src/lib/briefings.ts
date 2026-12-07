@@ -1,0 +1,173 @@
+import { nanoid } from "nanoid";
+import { notFound, validation } from "./api";
+import { today } from "./dates";
+import { listLessons, localizeLesson, requireLesson } from "./lessons";
+import { pickLesson } from "./scheduler";
+import * as store from "./store";
+import { hygieneItems, mistakeTypes } from "./static";
+import { computeStreak } from "./streak";
+import type { Briefing, Lang, Worker } from "@/types";
+
+export type BriefingStatus = "completed" | "started" | "sent" | "not_sent";
+
+export function briefingStatus(b: Briefing | undefined): BriefingStatus {
+  if (b?.completedAt) return "completed";
+  if (b?.startedAt) return "started";
+  if (b?.sentAt) return "sent";
+  return "not_sent";
+}
+
+// Two overlapping generate calls (cron + owner click) must not both create a briefing.
+let generateLock: Promise<unknown> = Promise.resolve();
+
+// Idempotent: one briefing per active, opted-in worker per date. Existing ones are untouched.
+export function generateBriefings(date: string = today()): Promise<Briefing[]> {
+  const run = generateLock.then(() => doGenerate(date));
+  generateLock = run.catch(() => undefined);
+  return run;
+}
+
+async function doGenerate(date: string): Promise<Briefing[]> {
+  const lessons = await listLessons(); // also seeds the starter lessons
+  const [workers, pins, mistakes, briefings] = await Promise.all([
+    store.getAll("workers"),
+    store.getAll("pins"),
+    store.getAll("mistakes"),
+    store.getAll("briefings"),
+  ]);
+  for (const w of workers.filter((w) => w.active && w.optedIn)) {
+    if (briefings.some((b) => b.workerId === w.id && b.date === date)) continue;
+    const pick = pickLesson(w, { today: date, lessons, pins, mistakes, briefings, mistakeTypes });
+    if (!pick) continue; // no published lesson yet
+    briefings.push(
+      await store.insert("briefings", {
+        id: `b_${nanoid(8)}`,
+        token: nanoid(24),
+        workerId: w.id,
+        date,
+        lessonId: pick.lessonId,
+        reason: pick.reason,
+      }),
+    );
+  }
+  return briefings.filter((b) => b.date === date);
+}
+
+export async function listBriefings(date: string = today()) {
+  const [briefings, workers, lessons] = await Promise.all([
+    store.find("briefings", (b) => b.date === date),
+    store.getAll("workers"),
+    store.getAll("lessons"),
+  ]);
+  return briefings.map((b) => ({
+    ...b,
+    workerName: workers.find((w) => w.id === b.workerId)?.name ?? "(removed)",
+    lessonTitle: lessons.find((l) => l.id === b.lessonId)?.title ?? "(removed)",
+    status: briefingStatus(b),
+  }));
+}
+
+async function requireByToken(token: string): Promise<{ briefing: Briefing; worker: Worker }> {
+  const briefing = (await store.find("briefings", (b) => b.token === token))[0];
+  const worker = briefing && (await store.getById("workers", briefing.workerId));
+  if (!briefing || !worker) throw notFound("Briefing");
+  return { briefing, worker };
+}
+
+export const audioUrl = (lessonId: string, step: number, lang: Lang, v?: string) =>
+  `/api/audio?lesson=${encodeURIComponent(lessonId)}&step=${step}&lang=${lang}${v ? `&v=${encodeURIComponent(v)}` : ""}`;
+
+// Only this briefing's worker and lesson are returned: a token must never expose anyone else's data.
+export async function workerView(token: string) {
+  const { briefing, worker } = await requireByToken(token);
+  const lesson = localizeLesson(await requireLesson(briefing.lessonId), worker.language);
+  const [mistakes, checks] = await Promise.all([store.getAll("mistakes"), store.getAll("closing-checks")]);
+  const v = lesson.updatedAt ?? lesson.createdAt;
+  return {
+    worker: { name: worker.name, language: worker.language },
+    date: briefing.date,
+    hygiene: hygieneItems.map((h) => ({
+      id: h.id,
+      label: h.labels[worker.language] ?? h.labels.en,
+      icon: h.icon,
+      ticked: briefing.hygiene?.[h.id] ?? false,
+    })),
+    lesson: {
+      id: lesson.id,
+      title: lesson.title,
+      steps: lesson.steps.map((s) => ({
+        stepNo: s.stepNo,
+        text: s.text,
+        icon: s.icon ?? null,
+        imageUrl: s.imageUrl ?? null,
+        audioUrl: audioUrl(lesson.id, s.stepNo, worker.language, v),
+      })),
+    },
+    streak: computeStreak(worker, mistakes, checks, today()),
+    status: {
+      startedAt: briefing.startedAt ?? null,
+      completedAt: briefing.completedAt ?? null,
+      understood: briefing.understood ?? null,
+    },
+  };
+}
+
+export async function startBriefing(token: string): Promise<Briefing> {
+  const { briefing } = await requireByToken(token);
+  if (briefing.startedAt) return briefing; // idempotent: the first tap wins
+  return (await store.update("briefings", briefing.id, { startedAt: new Date().toISOString() }))!;
+}
+
+export async function setHygiene(token: string, items: Record<string, boolean>): Promise<Briefing> {
+  const { briefing } = await requireByToken(token);
+  const known = new Set(hygieneItems.map((h) => h.id));
+  const bad = Object.keys(items).filter((k) => !known.has(k));
+  if (bad.length) throw validation(`Unknown hygiene item: ${bad.join(", ")}`);
+  const hygiene = { ...briefing.hygiene, ...items };
+  return (await store.update("briefings", briefing.id, { hygiene }))!;
+}
+
+// Short UI strings for the reply after Understand / Don't understand.
+const STREAK_MSG: Record<string, (n: number) => string> = {
+  en: (n) => `🔥 ${n} day${n === 1 ? "" : "s"} without a mistake!`,
+  ms: (n) => `🔥 ${n} hari tanpa kesilapan!`,
+  zh: (n) => `🔥 已連續 ${n} 天沒有錯誤！`,
+  bn: (n) => `🔥 ${n} দিন কোনো ভুল নেই!`,
+  ne: (n) => `🔥 ${n} दिन कुनै गल्ती भएन!`,
+  my: (n) => `🔥 အမှားမရှိတာ ${n} ရက်ရှိပြီ!`,
+  id: (n) => `🔥 ${n} hari tanpa kesalahan!`,
+};
+const REPEAT_MSG: Record<string, string> = {
+  en: "OK, we will go over this lesson again tomorrow. 👍",
+  ms: "Baik, kita ulang pelajaran ini esok. 👍",
+  zh: "好的，明天我們再練習一次。👍",
+  bn: "ঠিক আছে, কাল আমরা আবার এই পাঠটি দেখব। 👍",
+  ne: "ठिक छ, भोलि फेरि यो पाठ दोहोर्याउँछौं। 👍",
+  my: "ကောင်းပါပြီ၊ မနက်ဖြန် ဒီသင်ခန်းစာကို ထပ်လေ့လာမယ်။ 👍",
+  id: "Baik, kita ulangi pelajaran ini besok. 👍",
+};
+
+// The ONE "understood" function. Called by POST /api/b/:token/understood and the WhatsApp webhook.
+export async function markUnderstood(
+  token: string,
+  understood: boolean,
+): Promise<{ streak: number; message: string }> {
+  const { briefing, worker } = await requireByToken(token);
+  const now = new Date().toISOString();
+  await store.update("briefings", briefing.id, {
+    understood,
+    completedAt: briefing.completedAt ?? now,
+    startedAt: briefing.startedAt ?? now,
+  });
+  const [mistakes, checks] = await Promise.all([store.getAll("mistakes"), store.getAll("closing-checks")]);
+  const streak = computeStreak(worker, mistakes, checks, today());
+  const message = understood
+    ? (STREAK_MSG[worker.language] ?? STREAK_MSG.en)(streak)
+    : (REPEAT_MSG[worker.language] ?? REPEAT_MSG.en);
+  return { streak, message };
+}
+
+// The briefing the webhook acts on when a worker taps a button.
+export async function todaysBriefingFor(workerId: string, date: string = today()): Promise<Briefing | undefined> {
+  return (await store.find("briefings", (b) => b.workerId === workerId && b.date === date))[0];
+}

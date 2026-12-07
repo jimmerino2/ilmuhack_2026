@@ -12,6 +12,7 @@ import type {
   Lesson,
   Mistake,
   Pin,
+  StoredProfile,
   Worker,
 } from "@/types";
 
@@ -23,6 +24,7 @@ interface Collections {
   "closing-checks": ClosingCheck;
   pins: Pin;
   feedback: FeedbackDraft;
+  "stall-profile": StoredProfile;
 }
 
 type Item<C extends CollectionName> = Collections[C];
@@ -36,6 +38,7 @@ const KEY_FIELD: Record<CollectionName, string> = {
   "closing-checks": "date",
   pins: "id",
   feedback: "id",
+  "stall-profile": "id",
 };
 
 export type NewItem<C extends CollectionName> = C extends "closing-checks"

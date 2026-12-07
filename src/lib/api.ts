@@ -60,6 +60,11 @@ export function isCron(req: Request): boolean {
   return requireCron(req) === null;
 }
 
+// For endpoints shared by the owner and the cron job (briefings/generate).
+export function requireOwnerOrCron(req: Request): Response | null {
+  return isOwner(req) || isCron(req) ? null : unauthorized();
+}
+
 // Parse a JSON body with zod. Empty bodies are treated as {} so optional-body POSTs work.
 export async function parseBody<T>(req: Request, schema: ZodType<T>): Promise<T> {
   const text = await req.text();
@@ -89,6 +94,8 @@ export function route(
     try {
       return await handler(req, ctx);
     } catch (e) {
+      // Next.js control-flow errors (e.g. "bail out of prerendering") carry a digest and must pass through.
+      if (typeof e === "object" && e !== null && "digest" in e) throw e;
       if (e instanceof ApiError) return fail(e.code, e.message, e.status);
       if (e instanceof ZodError) {
         const msg = e.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; ");

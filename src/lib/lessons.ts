@@ -1,0 +1,150 @@
+import { nanoid } from "nanoid";
+import { notFound, validation } from "./api";
+import { nowIso } from "./dates";
+import * as store from "./store";
+import { getStallFile } from "./stall";
+import { mistakeTypes, starterLessons } from "./static";
+import { buildLesson } from "@/lib/ai/buildLesson";
+import { translateSteps } from "@/lib/ai/translateSteps";
+import type { Lang, Lesson, LessonCategory } from "@/types";
+
+// Starter lessons live in data/static (read-only) but must be editable and visible
+// to the scheduler, so copy any missing ones into the store. Idempotent.
+let seeding: Promise<void> | undefined;
+export function seedStarters(): Promise<void> {
+  seeding ??= (async () => {
+    const have = new Set((await store.getAll("lessons")).map((l) => l.id));
+    for (const l of starterLessons) if (!have.has(l.id)) await store.insert("lessons", l);
+  })().finally(() => {
+    seeding = undefined;
+  });
+  return seeding;
+}
+
+export async function listLessons(status?: Lesson["status"]): Promise<Lesson[]> {
+  await seedStarters();
+  const all = await store.getAll("lessons");
+  return (status ? all.filter((l) => l.status === status) : all).sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
+}
+
+export async function requireLesson(id: string): Promise<Lesson> {
+  await seedStarters();
+  const lesson = await store.getById("lessons", id);
+  if (!lesson) throw notFound("Lesson");
+  return lesson;
+}
+
+// The lesson with title and step text swapped to `lang` (falls back to the source text).
+export function localizeLesson(lesson: Lesson, lang: Lang): Lesson {
+  return {
+    ...lesson,
+    title: lesson.titleTranslations[lang] ?? lesson.title,
+    steps: lesson.steps.map((s) => ({ ...s, text: s.translations[lang] ?? s.text })),
+  };
+}
+
+function checkMistakeType(id: string | undefined) {
+  if (id && !mistakeTypes.some((t) => t.id === id)) throw validation(`Unknown mistakeTypeId: ${id}`);
+}
+
+// Always a draft: the owner must publish (AGENTS.md AI rules).
+export async function generateLesson(
+  text: string,
+  opts: { category?: LessonCategory; mistakeTypeId?: string } = {},
+): Promise<Lesson> {
+  checkMistakeType(opts.mistakeTypeId);
+  const draft = await buildLesson(text, await getStallFile(), { category: opts.category });
+  const now = nowIso();
+  return store.insert("lessons", {
+    id: `l_${nanoid(10)}`,
+    title: draft.title,
+    titleTranslations: {},
+    category: draft.category,
+    sourceText: text,
+    status: "draft",
+    isStarter: false,
+    mistakeTypeId: opts.mistakeTypeId,
+    steps: draft.steps.map((s, i) => ({ stepNo: i + 1, text: s.text, icon: s.icon, translations: {} })),
+    questionsForOwner: draft.questionsForOwner,
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
+export async function patchLesson(
+  id: string,
+  patch: {
+    title?: string;
+    steps?: { text: string; icon?: string; imageUrl?: string }[];
+    category?: LessonCategory;
+    mistakeTypeId?: string;
+  },
+): Promise<Lesson> {
+  const lesson = await requireLesson(id);
+  checkMistakeType(patch.mistakeTypeId);
+  const textChanged = patch.title !== undefined || patch.steps !== undefined;
+
+  const next: Partial<Lesson> = { updatedAt: nowIso() };
+  if (patch.category) next.category = patch.category;
+  if (patch.mistakeTypeId) next.mistakeTypeId = patch.mistakeTypeId;
+  if (patch.title !== undefined) {
+    next.title = patch.title;
+    next.titleTranslations = {};
+  }
+  if (patch.steps) {
+    // Keep a translation only for steps whose text is unchanged at the same position.
+    next.steps = patch.steps.map((s, i) => ({
+      stepNo: i + 1,
+      text: s.text,
+      icon: s.icon,
+      imageUrl: s.imageUrl,
+      translations: lesson.steps[i]?.text === s.text ? lesson.steps[i].translations : {},
+    }));
+  }
+  let saved = (await store.update("lessons", id, next))!;
+  // Published lessons must not show stale translations to workers.
+  if (textChanged && saved.status === "published") saved = await translateLesson(saved);
+  return saved;
+}
+
+async function workerLanguages(): Promise<Lang[]> {
+  const workers = await store.find("workers", (w) => w.active);
+  return [...new Set<Lang>(["en", ...workers.map((w) => w.language)])];
+}
+
+// Translates the title and every step into each active worker's language (+ English).
+async function translateLesson(lesson: Lesson): Promise<Lesson> {
+  const profile = await getStallFile();
+  const langs = await workerLanguages();
+  const texts = [lesson.title, ...lesson.steps.map((s) => s.text)];
+  const results = await Promise.all(
+    langs.map(async (lang) => [lang, await translateSteps(texts, lang, profile)] as const),
+  );
+  const titleTranslations = { ...lesson.titleTranslations };
+  const steps = lesson.steps.map((s) => ({ ...s, translations: { ...s.translations } }));
+  for (const [lang, out] of results) {
+    titleTranslations[lang] = out[0];
+    steps.forEach((s, i) => {
+      s.translations[lang] = out[i + 1];
+    });
+  }
+  return (await store.update("lessons", lesson.id, { titleTranslations, steps }))!;
+}
+
+export async function publishLesson(id: string): Promise<Lesson> {
+  const lesson = await requireLesson(id);
+  const translated = await translateLesson(lesson);
+  return (await store.update("lessons", id, { status: "published", updatedAt: nowIso() }))
+    ?? translated;
+}
+
+export async function deleteLesson(id: string): Promise<{ deleted: true }> {
+  await requireLesson(id);
+  await store.remove("lessons", id);
+  // A pin to a deleted lesson would break the scheduler.
+  for (const p of await store.find("pins", (p) => p.lessonId === id)) await store.remove("pins", p.id);
+  return { deleted: true };
+}
+

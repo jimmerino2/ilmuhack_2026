@@ -144,7 +144,8 @@ export type CollectionName =
   | "mistakes"
   | "closing-checks"
   | "pins"
-  | "feedback";
+  | "feedback"
+  | "stall-profile"; // one record, id "profile": owner-approved override of data/static/stall.json
 
 // data/static/stall.json
 export interface MenuItem {
@@ -181,3 +182,5 @@ export interface StallFile {
   profile: StallProfile;
   menu: MenuItem[];
 }
+
+export type StoredProfile = StallProfile & { id: "profile" };
