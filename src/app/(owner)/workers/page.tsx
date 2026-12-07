@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useAnimatedClose } from "@/components/useAnimatedClose";
 import { addDays, today } from "@/lib/dates";
 import { Cat } from "@/components/Cat";
 import { CloseIcon } from "@/components/icons";
@@ -37,6 +38,9 @@ export default function WorkersPage() {
   const mistakes = useLoad(() => api<Mistake[]>(`/api/mistakes?from=${addDays(now, -29)}`), [now]);
   const feedback = useLoad(() => api<(FeedbackDraft & { workerName: string })[]>("/api/feedback?status=pending"), []);
   const [editing, setEditing] = useState<Worker | "new">();
+  // Approved cards stay on screen (they hold the wa.me link) but no longer count as pending.
+  const [approved, setApproved] = useState<Set<string>>(new Set());
+  const hasPending = (workerId: string) => (feedback.data ?? []).some((f) => f.workerId === workerId && !approved.has(f.id));
   usePageAction("Add worker", () => setEditing("new"));
 
   const active = (workers.data ?? []).filter((w) => w.active);
@@ -54,7 +58,7 @@ export default function WorkersPage() {
         <>
           <span className="mm-label">Feedback to approve</span>
           {feedback.data!.map((f) => (
-            <FeedbackCard key={f.id} draft={f} />
+            <FeedbackCard key={f.id} draft={f} onApproved={() => setApproved((a) => new Set(a).add(f.id))} />
           ))}
         </>
       )}
@@ -70,6 +74,7 @@ export default function WorkersPage() {
           mistakes={(mistakes.data ?? []).filter((m) => m.workerId === w.id && m.confirmed)}
           typeLabel={(id) => stall.data?.mistakeTypes.find((t) => t.id === id)?.label ?? id}
           onEdit={() => setEditing(w)}
+          feedbackPending={hasPending(w.id)}
         />
       ))}
       {workers.data && active.length === 0 && <div className="mm-card mm-row mm-sub">No workers yet. Tap + to add one.</div>}
@@ -105,6 +110,7 @@ function WorkerCard({
   mistakes,
   typeLabel,
   onEdit,
+  feedbackPending,
 }: {
   worker: WorkerWithStatus;
   days: string[];
@@ -114,11 +120,11 @@ function WorkerCard({
   mistakes: Mistake[];
   typeLabel: (id: string) => string;
   onEdit: () => void;
+  feedbackPending: boolean;
 }) {
   const { api } = useOwner();
   const { busy, error, run } = useAction();
   const [invite, setInvite] = useState<{ sent: boolean; reason?: string; waLink: string }>();
-  const [drafted, setDrafted] = useState(false);
 
   const sendInvite = () =>
     run("invite", async () => setInvite(await api(`/api/workers/${w.id}/invite`, { method: "POST" })));
@@ -126,7 +132,6 @@ function WorkerCard({
   const draftFeedback = () =>
     run("feedback", async () => {
       await api("/api/feedback/draft", { method: "POST", body: { workerId: w.id } });
-      setDrafted(true);
     });
   const removeMistake = (m: Mistake) =>
     confirm(`Remove "${typeLabel(m.mistakeTypeId)}" on ${fmtDay(m.date)}?`) &&
@@ -167,8 +172,8 @@ function WorkerCard({
             {busy === "join" ? "Saving…" : "They said YES"}
           </button>
         )}
-        <button type="button" className="mm-link-btn" disabled={!!busy || drafted} onClick={draftFeedback}>
-          {busy === "feedback" ? "Writing…" : drafted ? "Feedback drafted ↑" : "Draft feedback"}
+        <button type="button" className="mm-link-btn" disabled={!!busy || feedbackPending} onClick={draftFeedback}>
+          {busy === "feedback" ? "Writing…" : feedbackPending ? "Feedback drafted ↑" : "Draft feedback"}
         </button>
       </div>
       {invite && !invite.sent && invite.reason && <span style={{ fontSize: 13, color: "var(--muted)" }}>Not sent automatically: {invite.reason}.</span>}
@@ -235,28 +240,42 @@ function dayState(b: BriefingRow | undefined, d: string, now: string): { label: 
 }
 
 // One praise + one tip, drafted by AI. Nothing reaches the worker until the owner approves it.
-function FeedbackCard({ draft }: { draft: FeedbackDraft & { workerName: string } }) {
-  const { api } = useOwner();
+function FeedbackCard({ draft, onApproved }: { draft: FeedbackDraft & { workerName: string }; onApproved: () => void }) {
+  const { api, refresh } = useOwner();
+  // Deleting plays the collapse first, then refetches (which removes the card for real).
+  const [leaving, setLeaving] = useState(false);
   const { busy, error, run } = useAction();
   const [text, setText] = useState(draft.textSrc);
   const [result, setResult] = useState<{ waLink?: string; status: string }>();
 
   const discard = () =>
     confirm(`Delete this feedback for ${draft.workerName}? Nothing has been sent.`) &&
-    run("delete", () => api(`/api/feedback/${draft.id}`, { method: "DELETE" }));
+    run(
+      "delete",
+      async () => {
+        await api(`/api/feedback/${draft.id}`, { method: "DELETE" });
+        setLeaving(true);
+        setTimeout(refresh, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320);
+      },
+      { keep: true },
+    );
 
   const approve = () =>
-    run("approve", async () =>
-      setResult(
-        await api(`/api/feedback/${draft.id}/approve`, {
+    run(
+      "approve",
+      async () => {
+        const r = await api<{ waLink?: string; status: string }>(`/api/feedback/${draft.id}/approve`, {
           method: "POST",
           body: text.trim() !== draft.textSrc ? { text: text.trim() } : {},
-        }),
-      ),
+        });
+        setResult(r);
+        onApproved();
+      },
       { keep: true },
     );
 
   return (
+    <div className={`mm-collapse${leaving ? " mm-leaving" : ""}`}>
     <div className="mm-card" style={{ padding: 14, gap: 8 }}>
       <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <Avatar name={draft.workerName} size={36} />
@@ -281,22 +300,24 @@ function FeedbackCard({ draft }: { draft: FeedbackDraft & { workerName: string }
             </span>
           )}
           <ErrorBox error={error} />
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className="mm-btn-row">
             <button type="button" className="mm-btn-primary" style={{ flex: 1 }} disabled={!text.trim() || !!busy} onClick={approve}>
               {busy === "approve" ? "Approving…" : "Approve and send"}
             </button>
-            <button type="button" className="mm-link-btn danger" style={{ height: 48 }} disabled={!!busy} onClick={discard}>
+            <button type="button" className="mm-link-btn danger" disabled={!!busy} onClick={discard}>
               {busy === "delete" ? "Deleting…" : "Delete"}
             </button>
           </div>
         </>
       )}
     </div>
+    </div>
   );
 }
 
 // Add a worker, or edit one (name, number, language, working or not, remove).
-function WorkerSheet({ stall, worker, onClose }: { stall: StallData; worker?: Worker; onClose: () => void }) {
+function WorkerSheet({ stall, worker, onClose: done }: { stall: StallData; worker?: Worker; onClose: () => void }) {
+  const { closing, close: onClose } = useAnimatedClose(done);
   const { api, refresh } = useOwner();
   const [name, setName] = useState(worker?.name ?? "");
   const [phone, setPhone] = useState(worker?.phone ?? "");
@@ -340,7 +361,7 @@ function WorkerSheet({ stall, worker, onClose }: { stall: StallData; worker?: Wo
   }
 
   return (
-    <div className="mm-scrim" onClick={onClose}>
+    <div className={`mm-scrim${closing ? " mm-closing" : ""}`} onClick={onClose}>
       <div className="mm-sheet" role="dialog" aria-modal="true" aria-labelledby="mm-add-title" onClick={(e) => e.stopPropagation()}>
         <div className="mm-grabber" />
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -378,11 +399,11 @@ function WorkerSheet({ stall, worker, onClose }: { stall: StallData; worker?: Wo
           {busy ? "Saving…" : worker ? "Save" : "Add worker"}
         </button>
         {worker && (
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className="mm-btn-row">
             <button type="button" className="mm-btn-outline" style={{ flex: 1 }} disabled={busy} onClick={() => change("active")}>
               {worker.active ? "Stopped working here" : "Working here again"}
             </button>
-            <button type="button" className="mm-link-btn danger" style={{ height: 48 }} disabled={busy} onClick={() => change("delete")}>
+            <button type="button" className="mm-link-btn danger" disabled={busy} onClick={() => change("delete")}>
               Remove
             </button>
           </div>

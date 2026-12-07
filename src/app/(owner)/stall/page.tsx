@@ -128,7 +128,7 @@ function ClosingRow({ done }: { done?: boolean }) {
       {done ? (
         <span style={{ fontWeight: 800, color: "var(--ok)" }}>Done for today. Tap again to change it.</span>
       ) : null}
-      <div style={{ display: "flex", gap: 8 }}>
+      <div className="mm-btn-row">
         <button type="button" className="mm-btn-outline" style={{ flex: 1 }} disabled={busy} onClick={() => check(true)}>
           {busy ? "Saving…" : "All good today"}
         </button>

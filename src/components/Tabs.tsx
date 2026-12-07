@@ -30,3 +30,25 @@ export function Tabs({ label, children }: { label: string; children: ReactNode }
     </div>
   );
 }
+
+// Wraps the content under a tab bar. Switching to a shorter tab would shorten the page, and the
+// browser would snap the scroll position, throwing the tabs out from under the owner's finger.
+// So the panel never shrinks below the tallest content it has shown.
+export function TabPanel({ children }: { children: ReactNode }) {
+  const inner = useRef<HTMLDivElement>(null);
+  const [min, setMin] = useState(0);
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    const grow = () => setMin((m) => Math.max(m, el.offsetHeight));
+    grow();
+    const ro = new ResizeObserver(grow);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div style={{ minHeight: min }}>
+      <div ref={inner}>{children}</div>
+    </div>
+  );
+}

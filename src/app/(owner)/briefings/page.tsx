@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Tabs } from "@/components/Tabs";
+import { useAnimatedClose } from "@/components/useAnimatedClose";
+import { TabPanel, Tabs } from "@/components/Tabs";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CategoryTile, CATEGORY_STYLE, ChevronRight, CloseIcon } from "@/components/icons";
@@ -34,6 +35,7 @@ export default function BriefingsPage() {
           ))}
         </Tabs>
         <ErrorBox error={lessons.error} />
+        <TabPanel>
         {lessons.loading ? (
           <Loading />
         ) : (
@@ -56,6 +58,7 @@ export default function BriefingsPage() {
             )}
           </div>
         )}
+        </TabPanel>
       </div>
       {creating && <NewTemplateSheet onClose={() => setCreating(false)} />}
     </main>
@@ -64,7 +67,8 @@ export default function BriefingsPage() {
 
 const CATEGORIES = Object.keys(CATEGORY_STYLE) as LessonCategory[];
 
-function NewTemplateSheet({ onClose }: { onClose: () => void }) {
+function NewTemplateSheet({ onClose: done }: { onClose: () => void }) {
+  const { closing, close: onClose } = useAnimatedClose(done);
   const { api, refresh } = useOwner();
   const router = useRouter();
   const [text, setText] = useState("");
@@ -88,7 +92,7 @@ function NewTemplateSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="mm-scrim" onClick={onClose}>
+    <div className={`mm-scrim${closing ? " mm-closing" : ""}`} onClick={onClose}>
       <div className="mm-sheet" role="dialog" aria-modal="true" aria-labelledby="mm-new-title" onClick={(e) => e.stopPropagation()}>
         <div className="mm-grabber" />
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>

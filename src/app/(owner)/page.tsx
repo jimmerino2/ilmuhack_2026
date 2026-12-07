@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { addDays, daysBetween, today } from "@/lib/dates";
 import { CategoryTile, CATEGORY_STYLE, CheckIcon, ChevronDown, ClockIcon, NextDayIcon, PrevDayIcon } from "@/components/icons";
 import { useAction, useLoad, useOwner } from "@/components/owner/OwnerProvider";
@@ -54,6 +54,7 @@ export default function TodayPage() {
         lessons={lessons.data}
         pins={pins.data ?? []}
         briefings={dayBriefings.data}
+        workers={active}
       />
 
       <ErrorBox error={error} />
@@ -235,7 +236,7 @@ function DaySummary({
             ) : (
               <>
                 <span style={{ fontSize: 15 }}>Any mistakes today? Log them with the red flag first. Streaks only count checked days.</span>
-                <div style={{ display: "flex", gap: 8 }}>
+                <div className="mm-btn-row">
                   <button type="button" className="mm-btn-primary" style={{ flex: 1 }} disabled={!!busy} onClick={() => close(true)}>
                     {busy === "good" ? "Saving…" : "All good today"}
                   </button>
@@ -265,12 +266,14 @@ function BriefingDay({
   lessons,
   pins,
   briefings,
+  workers,
 }: {
   date: string;
   setDate: (d: string) => void;
   lessons?: Lesson[];
   pins: Pin[];
   briefings?: BriefingRow[];
+  workers: WorkerWithStatus[];
 }) {
   const { api } = useOwner();
   const { busy, error, setError, run } = useAction();
@@ -314,7 +317,17 @@ function BriefingDay({
     if (list.length > 1) setChoosing(choosing?.category === c ? undefined : { category: c, anchor: el.getBoundingClientRect() });
     else applyPicks(c, chosen.has(c) ? new Set() : new Set(list.map((l) => l.id)));
   };
-  const confirm = () => run("confirm", () => api("/api/briefings/generate", { method: "POST", body: { date } }));
+  // ✓ asks first, then makes the briefings; on success the button bursts into confetti.
+  const [asking, setAsking] = useState<DOMRect>();
+  const [burst, setBurst] = useState<{ at: DOMRect; key: number }>();
+  const endBurst = useCallback(() => setBurst(undefined), []);
+  const confirm = async (at: DOMRect) => {
+    setAsking(undefined);
+    const out = await run("confirm", () => api<unknown[]>("/api/briefings/generate", { method: "POST", body: { date } }));
+    if (out) setBurst({ at, key: Date.now() });
+  };
+  const receiving = workers.filter((w) => w.optedIn);
+  const pickedTitles = (lessons ?? []).filter((l) => chosenLessons.includes(l.id)).map((l) => l.title);
 
   const badgeFor = (c: LessonCategory) => {
     if (!chosen.has(c)) return null;
@@ -377,7 +390,8 @@ function BriefingDay({
                 type="button"
                 aria-label="Confirm briefing"
                 disabled={!!busy}
-                onClick={confirm}
+                onClick={(e) => setAsking(e.currentTarget.getBoundingClientRect())}
+                className={busy === "confirm" ? "mm-confirm-busy" : undefined}
                 style={{ flex: "0 0 auto", width: 52, marginLeft: 8, height: 52, border: "none", borderLeft: "2px solid #CBB8A2", padding: "0 0 0 4px", background: "transparent", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
               >
                 <span style={{ width: 34, height: 34, borderRadius: 17, background: "var(--soy)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -402,6 +416,17 @@ function BriefingDay({
         </span>
         <ErrorBox error={error} />
       </div>
+      {asking && (
+        <ConfirmDialog
+          date={date}
+          picked={pickedTitles}
+          receiving={receiving.map((w) => w.name)}
+          notJoined={workers.length - receiving.length}
+          onCancel={() => setAsking(undefined)}
+          onConfirm={() => void confirm(asking)}
+        />
+      )}
+      {burst && <Burst key={burst.key} at={burst.at} onDone={endBurst} />}
       {choosing && (
         <LessonDropdown
           category={choosing.category}
@@ -511,6 +536,109 @@ function LessonDropdown({
         })}
       </div>
     </>
+  );
+}
+
+function ConfirmDialog({
+  date,
+  picked,
+  receiving,
+  notJoined,
+  onCancel,
+  onConfirm,
+}: {
+  date: string;
+  picked: string[];
+  receiving: string[];
+  notJoined: number;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
+  return (
+    <div className="mm-scrim mm-center" onClick={onCancel}>
+      <div className="mm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="mm-confirm-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="mm-confirm-title" className="mm-h1" style={{ fontSize: 22 }}>
+          Make {relDay(date) === "Today" ? "today's" : `${fmtDay(date)}'s`} briefings?
+        </h2>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 15, lineHeight: 1.45 }}>
+          <span>
+            <strong>Lessons: </strong>
+            {picked.length ? picked.join(", ") : "MiaoMiao picks what each worker needs most."}
+          </span>
+          <span>
+            <strong>For: </strong>
+            {receiving.length ? receiving.join(", ") : "nobody yet"}
+          </span>
+          {notJoined > 0 && (
+            <span style={{ color: "var(--muted)" }}>
+              {notJoined} worker{notJoined > 1 ? "s haven't" : " hasn't"} said YES on WhatsApp yet, so they get nothing.
+            </span>
+          )}
+          <span style={{ color: "var(--muted)" }}>You can&apos;t change the lessons for this day after this.</span>
+        </div>
+        <div className="mm-btn-row">
+          <button type="button" className="mm-btn-outline" style={{ flex: 1 }} onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="button" className="mm-btn-primary" style={{ flex: 1 }} disabled={!receiving.length} onClick={onConfirm} autoFocus>
+            Make briefings
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Celebration after the briefings are made: the ✓ pops into a big green tick while lesson-coloured
+// confetti and little lesson tiles fly out of it, then everything falls away (about 1.4 s).
+const BURST_COLORS = Object.values(CATEGORY_STYLE).map((c) => c.color).concat(["#F2C230", "#E8692A"]);
+
+function Burst({ at, onDone }: { at: DOMRect; onDone: () => void }) {
+  const [pieces] = useState(() =>
+    Array.from({ length: 30 }, (_, i) => {
+      const angle = (i / 30) * Math.PI * 2 + Math.random() * 0.4;
+      const dist = 70 + Math.random() * 90;
+      return {
+        dx: Math.cos(angle) * dist,
+        dy: Math.sin(angle) * dist - 30, // a little upward bias, then "gravity" in the keyframes
+        rot: (Math.random() - 0.5) * 720,
+        color: BURST_COLORS[i % BURST_COLORS.length],
+        shape: i < 5 ? "tile" : (["dot", "bar", "tri"] as const)[i % 3],
+        cat: PICKER[i % PICKER.length],
+        delay: Math.random() * 80,
+      };
+    }),
+  );
+  useEffect(() => {
+    const t = setTimeout(onDone, 1500);
+    return () => clearTimeout(t);
+  }, [onDone]);
+
+  const x = at.left + at.width / 2;
+  const y = at.top + at.height / 2;
+  return (
+    <div aria-hidden="true" className="mm-burst" style={{ left: x, top: y }}>
+      <span className="mm-burst-ring" />
+      <span className="mm-burst-tick">
+        <CheckIcon size={30} color="#FFFFFF" strokeWidth={3.4} />
+      </span>
+      {pieces.map((p, i) => (
+        <span
+          key={i}
+          className={`mm-piece mm-piece-${p.shape}`}
+          style={{ ["--dx" as string]: `${p.dx}px`, ["--dy" as string]: `${p.dy}px`, ["--rot" as string]: `${p.rot}deg`, background: p.shape === "tile" ? undefined : p.color, animationDelay: `${p.delay}ms` }}
+        >
+          {p.shape === "tile" && <CategoryTile category={p.cat} size={26} radius={8} iconSize={15} />}
+        </span>
+      ))}
+      <span className="mm-burst-label">Briefings ready!</span>
+    </div>
   );
 }
 

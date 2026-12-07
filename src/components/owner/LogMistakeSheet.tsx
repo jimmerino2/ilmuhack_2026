@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAnimatedClose } from "@/components/useAnimatedClose";
 import { Tabs } from "@/components/Tabs";
 import { Cat } from "@/components/Cat";
 import { CloseIcon, mistakeIcon } from "@/components/icons";
 import { useLoad, useOwner } from "./OwnerProvider";
-import { Avatar, ErrorBox, fmtPhone, Pill, type StallData, type WorkerWithStatus } from "./ui";
+import { Avatar, ErrorBox, Pill, type StallData, type WorkerWithStatus } from "./ui";
 import type { Mistake } from "@/types";
 
-export function LogMistakeSheet({ onClose: close, workerId }: { onClose: () => void; workerId?: string }) {
+export function LogMistakeSheet({ onClose: done, workerId }: { onClose: () => void; workerId?: string }) {
+  const { closing, close } = useAnimatedClose(done);
   const { api, refresh } = useOwner();
   const [mode, setMode] = useState<"tap" | "type">("tap");
   const [text, setText] = useState("");
@@ -89,7 +91,7 @@ export function LogMistakeSheet({ onClose: close, workerId }: { onClose: () => v
   }
 
   return (
-    <div className="mm-scrim" onClick={onClose}>
+    <div className={`mm-scrim${closing ? " mm-closing" : ""}`} onClick={onClose}>
       <div className="mm-sheet" role="dialog" aria-modal="true" aria-labelledby="mm-log-title" onClick={(e) => e.stopPropagation()}>
         <div className="mm-grabber" />
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -122,7 +124,7 @@ export function LogMistakeSheet({ onClose: close, workerId }: { onClose: () => v
               </span>
               {draft.note && <span style={{ fontSize: 13, color: "var(--muted)" }}>{draft.note}</span>}
               <ErrorBox error={error} />
-              <div style={{ display: "flex", gap: 8 }}>
+              <div className="mm-btn-row">
                 <button type="button" className="mm-btn-primary" style={{ flex: 1 }} disabled={saving} onClick={() => settle(true)}>
                   Confirm
                 </button>
@@ -152,42 +154,44 @@ export function LogMistakeSheet({ onClose: close, workerId }: { onClose: () => v
           )
         ) : (
         <>
-        {worker ? (
-          <div className="mm-card" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 16 }}>
-            <Avatar name={worker.name} />
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 1 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 17, fontWeight: 800 }}>{worker.name}</span>
-                <Pill tone="lang">{langLabel(worker.language)}</Pill>
-              </span>
-              <span style={{ fontSize: 13, color: "var(--muted)" }}>{fmtPhone(worker.phone)}</span>
-            </div>
-            {active.length > 1 && (
-              <button type="button" className="mm-pill mm-pill-draft" style={{ border: "none", cursor: "pointer", padding: "6px 10px" }} onClick={() => setPicked(undefined)}>
-                Change
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="mm-field">
-            <span className="mm-label">Who?</span>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              {workers.loading && <span className="mm-sub">Loading…</span>}
-              {active.map((w) => (
+        {/* Always visible, so the owner can switch worker at any time with one tap. */}
+        <div className="mm-field">
+          <span className="mm-label">Who?</span>
+          <div role="radiogroup" aria-label="Worker" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            {workers.loading && <span className="mm-sub">Loading…</span>}
+            {active.map((w) => {
+              const on = w.id === workerSel;
+              return (
                 <button
                   key={w.id}
                   type="button"
+                  role="radio"
+                  aria-checked={on}
                   onClick={() => setPicked(w.id)}
-                  style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 14px 6px 6px", border: "2px solid var(--field)", borderRadius: 28, background: "#fff", cursor: "pointer", fontWeight: 800, fontSize: 15 }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "6px 14px 6px 6px",
+                    border: `2px solid ${on ? "var(--soy)" : "var(--field)"}`,
+                    borderRadius: 28,
+                    background: on ? "var(--cream)" : "#fff",
+                    cursor: "pointer",
+                    fontWeight: 800,
+                    fontSize: 15,
+                    opacity: workerSel && !on ? 0.6 : 1,
+                    transition: "border-color 150ms, background 150ms, opacity 150ms",
+                  }}
                 >
                   <Avatar name={w.name} size={36} />
                   {w.name}
+                  {on && <Pill tone="lang">{langLabel(w.language)}</Pill>}
                 </button>
-              ))}
-              {!workers.loading && active.length === 0 && <span className="mm-sub">Add a worker first.</span>}
-            </div>
+              );
+            })}
+            {!workers.loading && active.length === 0 && <span className="mm-sub">Add a worker first.</span>}
           </div>
-        )}
+        </div>
 
         <div className="mm-field">
           <span className="mm-label">What happened?</span>

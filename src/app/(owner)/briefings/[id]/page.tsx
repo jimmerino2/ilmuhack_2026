@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Tabs } from "@/components/Tabs";
+import { TabPanel, Tabs } from "@/components/Tabs";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 import { SpeakButton } from "@/components/SpeakButton";
@@ -144,6 +144,7 @@ function Editor({
         </Tabs>
       </div>
 
+      <TabPanel>
       {lang === "src" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <label className="mm-field">
@@ -197,6 +198,7 @@ function Editor({
       ) : (
         <Translation lesson={lesson} lang={lang} />
       )}
+      </TabPanel>
 
       <ErrorBox error={error} />
       <div style={{ flex: 1 }} />
