@@ -2,6 +2,9 @@ import { z } from "zod";
 import { ok, parseBody, requireOwner, route } from "@/lib/api";
 import { draftProfile } from "@/lib/ai/draftProfile";
 
+// AI / TTS / WhatsApp calls can take tens of seconds; the default Vercel limit is too short.
+export const maxDuration = 60;
+
 const schema = z.object({
   answers: z.array(z.object({ q: z.string(), a: z.string() })),
   menu: z.array(z.unknown()),

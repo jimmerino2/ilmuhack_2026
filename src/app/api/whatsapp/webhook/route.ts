@@ -2,6 +2,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { handleWebhookPayload } from "@/lib/whatsappFlow";
 
+// AI / TTS / WhatsApp calls can take tens of seconds; the default Vercel limit is too short.
+export const maxDuration = 60;
+
 // Meta verification handshake. Returns plain text, not the JSON envelope.
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;

@@ -5,6 +5,9 @@ import { langSchema } from "@/lib/schemas";
 import { tts } from "@/lib/ai/tts";
 import { isMock } from "@/lib/ai/provider";
 
+// AI / TTS / WhatsApp calls can take tens of seconds; the default Vercel limit is too short.
+export const maxDuration = 60;
+
 const query = z.object({
   lesson: z.string().min(1),
   // "all" reads the whole lesson as one clip (used for the single WhatsApp audio message).

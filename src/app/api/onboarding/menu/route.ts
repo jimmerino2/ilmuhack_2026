@@ -1,6 +1,9 @@
 import { ok, requireOwner, route, validation } from "@/lib/api";
 import { readMenu } from "@/lib/ai/readMenu";
 
+// AI / TTS / WhatsApp calls can take tens of seconds; the default Vercel limit is too short.
+export const maxDuration = 60;
+
 const MAX_BYTES = 8 * 1024 * 1024;
 
 export const POST = route(async (req) => {
