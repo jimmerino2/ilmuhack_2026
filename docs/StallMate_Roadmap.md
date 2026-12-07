@@ -13,7 +13,7 @@
 What we must submit by **Tue 8 Dec, 12:00 pm**:
 1. A **live link** to the working product
 2. A **GitHub repo** with commits made between **1 and 7 Dec** → our last commit must be before **Mon 7 Dec, 11:59 pm**
-3. A **2-minute demo video**
+3. A **3-minute demo video**
 4. One line on **who it's for, plus proof they used it** (screenshot, quote or photo)
 
 Judging rewards **a real product used by a real person** more than a long feature list.
@@ -260,7 +260,7 @@ feedback_drafts(id, worker_id, text_src, text_translated, status[pending|approve
 | **Fri 4 Dec, PM** | M1 onboarding + menu reading, M2 lesson builder with translations | Miao Miao profile approved; 3 starter lessons generated |
 | **Sat 5 Dec** | M3 scheduler, M4 WhatsApp send + webhook, M5 worker web view. **First real briefing sent to a worker that evening or Sun morning** | A worker receives a briefing and taps Understand; the owner logs a test mistake and the next briefing changes |
 | **Sun 6 Dec** | M6 progress page, M7 feedback approval. **Stall visit** (owner + worker use it; photos, quotes) | Proof of use collected ✅ |
-| **Mon 7 Dec** | Fix issues found at the stall; polish; README; **record the 2-min video**. **Final commit before 11:59 pm** | Video done, repo frozen |
+| **Mon 7 Dec** | Fix issues found at the stall; polish; README; **record the 3-min video**. **Final commit before 11:59 pm** | Video done, repo frozen |
 | **Tue 8 Dec, by 12 pm** | Submit: live link, repo, video, "who it's for" + proof | Submitted ✅ |
 
 Daily briefings sent on **Sat/Sun → Mon → Tue** mornings give us **2–3 days of real usage** as proof.
@@ -275,16 +275,18 @@ Daily briefings sent on **Sat/Sun → Mon → Tue** mornings give us **2–3 day
 
 ---
 
-## 13. Demo video (2 min)
+## 13. Demo video (3 min)
 
 | Time | Scene |
 |---|---|
-| 0:00–0:15 | The problem: the owner's quote, *"keep training staffs are the most headache"*, + shots of the stall |
-| 0:15–0:45 | **Onboarding:** menu photo → items and prices appear; 10 questions → Stall Profile → **5 lessons generated** |
-| 0:45–1:05 | **New lesson from a voice note:** the owner explains the cup + clip system in Chinese → cards in the worker's language with audio |
-| 1:05–1:30 | **Worker's phone, 6:45 am:** WhatsApp briefing → hygiene check → lesson → "Understand ✓" → "3 days with no mistakes!" |
-| 1:30–1:45 | **Mistake → lesson:** the owner sends a voice note "Ali served the wrong cup" → it's logged → the next morning Ali gets the look-alike dishes lesson |
-| 1:45–2:00 | **Proof:** a real photo of the owner + worker, a quote. *"Explain once. Every worker understands."* |
+| 0:00–0:20 | The repeated-training problem: the owner's quote, *"keep training staffs are the most headache"*, with shots of the stall |
+| 0:20–0:45 | Why training is specific here: show the numbered cups, plate clips, price clips and similar-looking menu items |
+| 0:45–1:15 | The stall profile: show the actual profile and one confirmed rule; show an owner question only if that flow is working in the recorded build |
+| 1:15–1:45 | **New lesson from a voice note:** the owner explains the cup + clip system in Chinese; show actual lesson steps and owner review |
+| 1:45–2:15 | **Worker's phone, before the shift:** show the real briefing link, hygiene check, lesson, available audio, and "Understand / Don't understand" action |
+| 2:15–2:35 | **Mistake → lesson:** show a real or clearly labeled test mistake and the matching lesson selected for a later briefing |
+| 2:35–2:50 | **Proof:** show a real photo or consented reaction/quote. If there's no verified pilot result, show the worker completing the briefing without adding a claim |
+| 2:50–3:00 | Close on the product name and tagline: *"Explain once. Every worker understands."* |
 
 ---
 
