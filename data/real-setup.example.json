@@ -11,12 +11,19 @@
     },
     {
       "instruction": "Keep your phone away while working. Quick calls only.",
-      "category": "hygiene"
+      "category": "hygiene",
+      "forcePublish": true
     },
     {
       "instruction": "The soundbox says the amount paid. Tell the owner if the customer paid cash or e-wallet.",
       "category": "pricing",
-      "mistakeTypeId": "wrong_price"
+      "mistakeTypeId": "wrong_price",
+      "answers": [
+        {
+          "question": "Should staff tell the owner after every payment?",
+          "answer": "Yes. After every payment, tell the owner: cash or e-wallet."
+        }
+      ]
     }
   ]
 }

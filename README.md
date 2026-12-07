@@ -54,8 +54,11 @@ The script works through the API:
 - It generates one lesson per instruction, prints the AI's questions for the owner, and publishes only lessons with no open questions.
 - It generates tomorrow's briefings and prints each worker's `link` and `waShareLink`.
 
-It's safe to re-run: existing phones and instructions are skipped. After the owner answers questions in the
-app (or `POST /api/lessons/:id/answer`), run it again to publish those lessons.
+It's safe to re-run: existing phones and instructions are skipped. Two optional fields per lesson close the loop:
+- `"answers": [{ "question", "answer" }]`: copy the questions the script printed, add the owner's answers, and
+  re-run. They're sent to `POST /api/lessons/:id/answer` before publishing, each answer only once.
+- `"forcePublish": true`: publish even with open questions, **only if the owner approved the lesson in
+  person**. The open questions are printed as a warning.
 
 ### 3. The daily flow
 1. **~6:45 MYT, morning:** the cron (`/api/cron/morning`) or the owner (`POST /api/briefings/generate`) creates one

@@ -7,6 +7,13 @@
 //
 // Idempotent: workers whose phone already exists and lessons whose instruction matches an
 // existing lesson's sourceText are not created again, so re-run it after answering questions.
+//
+// Per lesson, optionally:
+//   "answers": [{ "question", "answer" }]  → sent to POST /api/lessons/:id/answer before publishing
+//      (copy the question text the script printed on an earlier run). Each answer is sent once:
+//      answers already recorded in the lesson's sourceText are skipped on re-runs.
+//   "forcePublish": true → publish even with open questions. Only when the owner approved the lesson
+//      in person; the open questions are printed as a warning.
 // Cost with a real LLM: 1 call per new lesson + 1 per language when a lesson is published.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -35,6 +42,8 @@ const setupSchema = z.object({
       instruction: z.string().trim().min(1),
       category: z.enum(["hygiene", "serving", "prep", "cleaning", "pricing", "other"]).optional(),
       mistakeTypeId: z.string().optional(),
+      answers: z.array(z.object({ question: z.string().trim().min(1), answer: z.string().trim().min(1) })).default([]),
+      forcePublish: z.boolean().default(false),
     }),
   ),
 });
@@ -57,6 +66,9 @@ async function api<T>(method: string, route: string, body?: unknown): Promise<T>
 const norm = (s: string) => s.trim().replace(/\s+/g, " ");
 const sourceMatches = (sourceText: string, instruction: string) =>
   norm(sourceText.split("\n\nOwner answers:")[0]) === norm(instruction);
+// The answer endpoint records each answer in sourceText as "- question → answer".
+const alreadyAnswered = (sourceText: string, a: { question: string; answer: string }) =>
+  norm(sourceText).includes(norm(`- ${a.question} → ${a.answer}`));
 
 async function main() {
   if (!TOKEN) throw new Error("Set OWNER_TOKEN (same value as the server)");
@@ -97,16 +109,31 @@ async function main() {
       lessons.push(lesson);
       console.log(`  ${i + 1}. generated ${lesson.id} "${lesson.title}" (${lesson.steps.length} steps)`);
     }
-    if (lesson.status === "published") continue;
-    if (lesson.questionsForOwner.length) {
-      open++;
-      console.log(`     NOT published, ${lesson.questionsForOwner.length} open question(s) for the owner:`);
-      for (const q of lesson.questionsForOwner) console.log(`       - ${q}`);
-      console.log(`     Answer them in the app (POST /api/lessons/${lesson.id}/answer), then re-run this script.`);
-    } else {
-      await api<Lesson>("POST", `/lessons/${lesson.id}/publish`);
-      console.log(`     published`);
+    // Answers first (even for a published lesson: answering adds facts, and the lesson becomes a
+    // draft again until it's re-published below). Each answer is sent only once across re-runs.
+    const pending = l.answers.filter((a) => !alreadyAnswered(lesson!.sourceText, a));
+    if (pending.length) {
+      lesson = await api<Lesson>("POST", `/lessons/${lesson.id}/answer`, { answers: pending });
+      lessons[lessons.findIndex((x) => x.id === lesson!.id)] = lesson;
+      console.log(`     answered ${pending.length} question(s); regenerated as a draft (${lesson.steps.length} steps)`);
+    } else if (l.answers.length) {
+      console.log(`     answers already applied`);
     }
+    if (lesson.status === "published") continue;
+    const openQs = lesson.questionsForOwner;
+    if (openQs.length && !l.forcePublish) {
+      open++;
+      console.log(`     NOT published, ${openQs.length} open question(s) for the owner:`);
+      for (const q of openQs) console.log(`       - ${q}`);
+      console.log(`     Add "answers" for them in ${path.basename(FILE)} (or answer in the app), then re-run this script.`);
+      continue;
+    }
+    if (openQs.length) {
+      console.warn(`     WARNING: forcePublish with ${openQs.length} open question(s), owner approved in person:`);
+      for (const q of openQs) console.warn(`       ! ${q}`);
+    }
+    await api<Lesson>("POST", `/lessons/${lesson.id}/publish`);
+    console.log(`     published${openQs.length ? " (forced)" : ""}`);
   }
 
   // ---- tomorrow's briefings ----
