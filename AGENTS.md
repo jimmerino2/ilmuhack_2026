@@ -5,7 +5,7 @@ Instructions for AI coding agents (Claude Code, ILMUcode, Codex) working in this
 ## What this project is
 StallMate is a training assistant for **Miao Miao Chicken Rice (淼淼雞飯)**, a hawker stall in Puchong. The owner explains a rule once. AI turns it into short lesson cards (text, emoji or picture, audio) in each foreign worker's language, and workers get a 1-minute briefing every morning on WhatsApp. When the owner logs a mistake, it decides tomorrow's lesson, and a streak counts the days since each worker's last mistake.
 
-Built for the **ILMUcode: Jom Bina** hackathon. **Final commit deadline: Mon 7 Dec 2026, 11:59 pm (MYT).** Speed and a working demo matter more than completeness.
+Built for the **ILMUcode: Jom Bina** hackathon. **Final commit deadline: Tue 8 Dec 2026, 12:00 pm (MYT)** (moved from 7 Dec, 11:59 pm). Speed and a working demo matter more than completeness.
 
 ## Source of truth
 | File | Use it for |
@@ -80,7 +80,7 @@ Output JSON.
 ## WhatsApp rules
 - Only message workers with `optedIn: true`.
 - Send only in the briefing window (about 6:30–7:30 am MYT), never after work hours or on off days. The owner gets only the 3 pm closing check.
-- Free-form messages only inside the 24-hour window that opens when the worker messages us (YES, START). The reply to YES is the only free-form message before START. Outside it, only approved templates (`daily_briefing_ready`, `join_invite`).
+- Free-form messages only inside the 24-hour window that opens when the worker messages us (YES, START). The reply to YES is the only free-form message before START. Outside it, only approved templates (`work_briefing_ready`, `staff_briefing_signup`; names set by `WA_TEMPLATE_BRIEFING` / `WA_TEMPLATE_INVITE`).
 - Always include the `/b/<token>` web link as a fallback.
 
 ## Git

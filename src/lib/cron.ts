@@ -3,7 +3,7 @@ import { generateBriefings } from "./briefings";
 import * as store from "./store";
 import { briefingLink } from "./urls";
 import {
-  inBriefingWindow, isLive, sendButtons, sendTemplate,
+  inBriefingWindow, isLive, sendButtons, sendTemplate, TEMPLATE_LANG, TEMPLATES,
 } from "./whatsapp";
 
 export interface SendResult {
@@ -12,10 +12,8 @@ export interface SendResult {
   reason?: string;
 }
 
-// Template names must match what is approved in WhatsApp Manager.
-const TEMPLATE_LANG = () => process.env.WA_TEMPLATE_LANG || "en";
 
-// 6:45 MYT: generate briefings, then send the `daily_briefing_ready` template to each worker.
+// 6:45 MYT: generate briefings, then send the briefing template to each worker.
 // Template body (assumed): "Good morning {{1}}! Your 1-minute briefing is ready. Reply START. Link: {{2}}"
 export async function runMorning(): Promise<SendResult[]> {
   const briefings = await generateBriefings(today());
@@ -32,7 +30,7 @@ export async function runMorning(): Promise<SendResult[]> {
       results.push({ workerId: worker.id, sent: false, reason: "outside the briefing window (6:30-7:30 MYT)" });
     } else {
       try {
-        await sendTemplate(worker.phone, "daily_briefing_ready", TEMPLATE_LANG(), [worker.name, briefingLink(b.token)]);
+        await sendTemplate(worker.phone, TEMPLATES.briefing(), TEMPLATE_LANG(), [worker.name, briefingLink(b.token)]);
         await store.update("briefings", b.id, { sentAt: new Date().toISOString() });
         results.push({ workerId: worker.id, sent: true });
       } catch (e) {

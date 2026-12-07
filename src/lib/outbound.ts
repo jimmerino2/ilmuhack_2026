@@ -6,10 +6,8 @@ import * as store from "./store";
 import { inviteText, waMeLink, waShareLink } from "./share";
 import { stallFile } from "./static";
 import { briefingLink } from "./urls";
-import { inBriefingWindow, inReplyHours, isLive, sendTemplate } from "./whatsapp";
+import { inBriefingWindow, inReplyHours, isLive, sendTemplate, TEMPLATE_LANG, TEMPLATES } from "./whatsapp";
 import { requireWorker } from "./workers";
-
-const TEMPLATE_LANG = () => process.env.WA_TEMPLATE_LANG || "en";
 
 export interface SendOutcome {
   sent: boolean;
@@ -17,7 +15,7 @@ export interface SendOutcome {
   reason?: string;
 }
 
-// POST /api/workers/:id/invite. join_invite is a template, so the worker needn't have messaged us.
+// POST /api/workers/:id/invite. The invite is a template, so the worker needn't have messaged us.
 // Live sends only in work hours (6:30–15:00 MYT, or any time with DEMO_IGNORE_WINDOW).
 export async function inviteWorker(id: string): Promise<SendOutcome & { waLink: string }> {
   const w = await requireWorker(id);
@@ -26,7 +24,7 @@ export async function inviteWorker(id: string): Promise<SendOutcome & { waLink: 
   if (!w.active) return { sent: false, mock: false, reason: "worker is inactive", waLink };
   if (w.optedIn) return { sent: false, mock: false, reason: "worker already opted in", waLink };
   if (!inReplyHours()) return { sent: false, mock: false, reason: "outside work hours (6:30-15:00 MYT)", waLink };
-  await sendTemplate(w.phone, "join_invite", TEMPLATE_LANG(), [w.name]);
+  await sendTemplate(w.phone, TEMPLATES.invite(), TEMPLATE_LANG(), [w.name]);
   return { sent: true, mock: false, waLink };
 }
 
@@ -42,7 +40,7 @@ export async function sendBriefingNow(briefingId: string) {
   if (!isLive()) return result({ sent: false, mock: true, reason: "mock mode: WhatsApp keys not set" });
   if (!w.active || !w.optedIn) return result({ sent: false, mock: false, reason: "worker has not opted in" });
   if (!inBriefingWindow()) return result({ sent: false, mock: false, reason: "outside the briefing window (6:30-7:30 MYT)" });
-  await sendTemplate(w.phone, "daily_briefing_ready", TEMPLATE_LANG(), [w.name, link]);
+  await sendTemplate(w.phone, TEMPLATES.briefing(), TEMPLATE_LANG(), [w.name, link]);
   const updated = (await store.update("briefings", b.id, { sentAt: new Date().toISOString() }))!;
   return result({ sent: true, mock: false }, updated);
 }

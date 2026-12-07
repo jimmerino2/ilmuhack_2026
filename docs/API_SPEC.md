@@ -155,7 +155,7 @@ interface FeedbackDraft {
 | P0 | POST | `/api/workers` | `{ name, phone, language, startDate? }` | `Worker` |
 | P0 | PATCH | `/api/workers/:id` | partial `Worker` | `Worker` |
 | P1 | DELETE | `/api/workers/:id` | – | `{ deleted: true }`. Also deletes the worker's briefings, mistakes and feedback. To keep history, PATCH `{ active: false }` instead |
-| P1 | POST | `/api/workers/:id/invite` | – | `{ sent, mock, reason?, waLink }`. Sends the `join_invite` template (param `{{1}}` = name) when live, the worker isn't opted in yet, and it's work hours (6:30–15:00 MYT, or `DEMO_IGNORE_WINDOW`). `waLink` is always returned: a `wa.me/<worker>` link with the invite text in the worker's language. If `WA_BOT_PHONE` is set, the text links to the bot chat with "YES" typed, so the reply reaches the bot, not the owner's phone |
+| P1 | POST | `/api/workers/:id/invite` | – | `{ sent, mock, reason?, waLink }`. Sends the invite template (`WA_TEMPLATE_INVITE`, default `staff_briefing_signup`; param `{{1}}` = name) when live, the worker isn't opted in yet, and it's work hours (6:30–15:00 MYT, or `DEMO_IGNORE_WINDOW`). `waLink` is always returned: a `wa.me/<worker>` link with the invite text in the worker's language. If `WA_BOT_PHONE` is set, the text links to the bot chat with "YES" typed, so the reply reaches the bot, not the owner's phone |
 
 ### 4.3 Lessons (owner)
 | P | Method | Path | Body / query | Returns |
@@ -183,7 +183,7 @@ interface FeedbackDraft {
 |---|---|---|---|---|---|
 | P0 | POST | `/api/briefings/generate` | owner or cron | `{ date? }` | `Briefing[]`. **Idempotent**: one per worker per date; existing ones are returned unchanged. **Lazy translation:** each day's picked lesson is translated into the worker's language if it isn't yet (one LLM call per missing lesson × language, saved to the lesson, then never again). A failed translation is logged and that briefing shows the English source; generate never fails because of it. Skipped in mock mode, so no fake text is saved |
 | P0 | GET | `/api/briefings` | owner | `?date=` | `Briefing[]` + `workerName`, `lessonTitle`, `status`, `link` (full `/b/<token>` URL), `waShareLink` (`wa.me/<phone>?text=…` greeting + link in the worker's language) |
-| P1 | POST | `/api/briefings/:id/send` | owner | – | `{ sent, mock, reason?, link, waShareLink, briefing }`. Sends `daily_briefing_ready` to that worker now (opted in, briefing window or `DEMO_IGNORE_WINDOW`) and sets `sentAt`. Mock mode sends nothing and leaves `sentAt` unset; use `waShareLink`. Briefing ids contain `:`; raw or percent-encoded both work |
+| P1 | POST | `/api/briefings/:id/send` | owner | – | `{ sent, mock, reason?, link, waShareLink, briefing }`. Sends the briefing template (`WA_TEMPLATE_BRIEFING`, default `work_briefing_ready`) to that worker now (opted in, briefing window or `DEMO_IGNORE_WINDOW`) and sets `sentAt`. Mock mode sends nothing and leaves `sentAt` unset; use `waShareLink`. Briefing ids contain `:`; raw or percent-encoded both work |
 | P0 | GET | `/api/b/:token` | token | – | worker view (below) |
 | P0 | POST | `/api/b/:token/start` | token | – | sets `startedAt` |
 | P0 | POST | `/api/b/:token/hygiene` | token | `{ items: { [itemId]: boolean } }` | `Briefing` |
@@ -268,7 +268,7 @@ Generates TTS on demand from the step's translation. Add `&v=<lesson updatedAt>`
 |---|---|---|
 | GET | `/api/whatsapp/webhook` | Meta verification: return `hub.challenge` if `hub.verify_token === WA_VERIFY_TOKEN` |
 | POST | `/api/whatsapp/webhook` | Handles incoming messages (below). **Always return 200 quickly**, even on errors, or Meta will retry |
-| POST or GET | `/api/cron/morning` | cron: `briefings/generate` → send template `daily_briefing_ready` to each worker → set `sentAt` |
+| POST or GET | `/api/cron/morning` | cron: `briefings/generate` → send the briefing template to each worker → set `sentAt` |
 | POST or GET | `/api/cron/closing` | cron: send the owner "Any mistakes today?" with buttons [All good] [Log one] |
 
 Both cron routes accept GET as well as POST, because Vercel cron calls them with GET. Both need `Authorization: Bearer <CRON_SECRET>`.
@@ -383,6 +383,8 @@ WA_BOT_PHONE=           # optional: the bot's WhatsApp number (E.164, no +); inv
 WA_APP_SECRET=          # optional: verifies x-hub-signature-256 on the webhook
 WA_API_VERSION=         # optional, default v23.0
 WA_TEMPLATE_LANG=       # optional, template language code, default en
+WA_TEMPLATE_BRIEFING=   # optional, briefing template name, default work_briefing_ready
+WA_TEMPLATE_INVITE=     # optional, invite template name, default staff_briefing_signup
 DEMO_IGNORE_WINDOW=false # true = skip the briefing-window and work-hours checks (demo only; logs a warning on every send)
 APP_URL=                # public base URL for /b/<token> and audio links; if unset, https://$VERCEL_URL, then http://localhost:3000
 ```

@@ -9,6 +9,14 @@ const GRAPH = () => `https://graph.facebook.com/${API_VERSION()}`;
 
 export const isLive = () => !isDemo() && !!process.env.WA_TOKEN && !!process.env.WA_PHONE_NUMBER_ID;
 
+// Template names must match what is approved in WhatsApp Manager. Env overrides let us switch to
+// whichever version Meta approves first without a code change.
+export const TEMPLATES = {
+  briefing: () => process.env.WA_TEMPLATE_BRIEFING || "work_briefing_ready",
+  invite: () => process.env.WA_TEMPLATE_INVITE || "staff_briefing_signup",
+};
+export const TEMPLATE_LANG = () => process.env.WA_TEMPLATE_LANG || "en";
+
 
 // ---- timing rules (AGENTS.md WhatsApp rules) ----
 const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
