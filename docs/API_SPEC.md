@@ -253,6 +253,8 @@ Audio messages on WhatsApp use `{ type: "audio", audio: { link: "<public /api/au
 - `POST /api/feedback/:id/approve` sends on WhatsApp only when live credentials are set, the worker is opted in, it is inside the briefing window and the worker's 24-hour window is open. Otherwise it returns `waLink` (a `wa.me` link) and sets `status: "sent"`.
 - The owner's "Any mistakes today?" buttons are free-form, so they only deliver within 24 hours of the owner's last message to the bot.
 
+**Region:** `vercel.json` pins functions to `sin1` (Singapore), the closest Vercel region to Puchong. Create the Upstash database in a Singapore region too, so each store call stays short.
+
 **Cron timing:** Vercel cron runs in UTC, so 6:45 MYT = `45 22 * * *` and 15:00 MYT = `0 7 * * *`. On Vercel's free (Hobby) plan cron timing isn't precise, so for the demo trigger these endpoints by hand or use a free external cron such as cron-job.org.
 
 ---
