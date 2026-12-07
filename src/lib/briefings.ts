@@ -22,6 +22,27 @@ export function briefingStatus(b: Briefing | undefined): BriefingStatus {
   return "not_sent";
 }
 
+// The same briefing with the worker's answer and ticks removed. Save with store.upsert: update()
+// cannot remove fields.
+export function asUnread(b: Briefing): Briefing {
+  const { startedAt, completedAt, understood, hygiene, ...unread } = b;
+  void [startedAt, completedAt, understood, hygiene];
+  return unread;
+}
+
+// PATCH /api/briefings/:id: the owner swaps today's lesson. A new lesson is unread by definition.
+export async function changeBriefingLesson(briefingId: string, lessonId: string): Promise<Briefing> {
+  const b = await store.getById("briefings", briefingId);
+  if (!b) throw notFound("Briefing");
+  if (b.date !== today()) throw validation("Only today's briefing can be changed");
+  const lesson = await requireLesson(lessonId);
+  if (lesson.status !== "published") throw validation("Publish the lesson first");
+  if (b.lessonId === lessonId) return b;
+  const worker = await store.getById("workers", b.workerId);
+  if (worker) await ensureTranslations([{ lessonId, lang: worker.language }]);
+  return store.upsert("briefings", { ...asUnread(b), lessonId, reason: "pin" });
+}
+
 // Serialises generate calls within one instance. Across instances, the natural briefing id
 // (`${workerId}:${date}`) + insertIfAbsent keeps it to one briefing per worker per date.
 let generateLock: Promise<unknown> = Promise.resolve();

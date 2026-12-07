@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { addDays, daysBetween, today } from "@/lib/dates";
-import { CategoryTile, CATEGORY_STYLE, CheckIcon, ChevronDown, ClockIcon, EyeIcon, NextDayIcon, PrevDayIcon, QuestionIcon } from "@/components/icons";
+import { CategoryTile, CATEGORY_STYLE, CheckIcon, ChevronDown, ClockIcon, CloseIcon, LoopIcon, NextDayIcon, PencilIcon, PrevDayIcon } from "@/components/icons";
 import { useAction, useLoad, useOwner } from "@/components/owner/OwnerProvider";
 import {
   Avatar,
   avatarState,
-  briefingBadge,
   ErrorBox,
   fmtDay,
   fmtTime,
@@ -193,8 +192,15 @@ function SendAction({ worker, briefing }: { worker: WorkerWithStatus; briefing?:
   const problem = error ?? (blocked && `Not sent: ${blocked}`);
   return (
     <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", maxWidth: 160 }}>
-      <button type="button" className="mm-link-btn wa" disabled={!!busy} onClick={send}>
-        {busy ? "Sending…" : again ? "Resend" : "Send"}
+      <button
+        type="button"
+        aria-label={busy ? "Sending…" : again ? "Resend" : "Send"}
+        title={again ? "Resend" : "Send"}
+        disabled={!!busy}
+        onClick={send}
+        style={{ width: 40, height: 40, borderRadius: 20, border: "none", background: "#F2C230", color: "#4F3B06", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", opacity: busy ? 0.5 : 1 }}
+      >
+        <LoopIcon size={20} strokeWidth={2.4} />
       </button>
       {problem && (
         <span role="status" style={{ fontSize: 11, lineHeight: 1.25, textAlign: "right", color: "var(--muted)" }}>
@@ -677,20 +683,72 @@ function StateBadge({ sent }: { sent: boolean }) {
 
 // Green tick: understood. Red ?: didn't understand. Yellow eye: sent, waiting to be read.
 // Grey clock: not sent yet.
-function StatusIcon({ briefing }: { briefing: BriefingRow }) {
-  const { label, tone } = briefingBadge(briefing);
-  const [Icon, background, color] =
-    tone === "ok"
-      ? [CheckIcon, "var(--ok)", "#fff"]
-      : tone === "bad"
-        ? [QuestionIcon, "var(--chilli)", "#fff"]
-        : tone === "warn"
-          ? [EyeIcon, "#F2C230", "#4F3B06"]
-          : [ClockIcon, "var(--line-2)", "var(--muted)"];
+// Empty until the worker answers: green tick for "understand", red cross for "don't understand".
+function AnswerBox({ briefing }: { briefing: BriefingRow }) {
+  const answer = briefing.status === "completed" ? briefing.understood : undefined;
+  const label = answer === true ? "Understood" : answer === false ? "Didn't understand" : "No answer yet";
+  const background = answer === true ? "var(--ok)" : answer === false ? "var(--chilli)" : "#fff";
   return (
-    <span role="img" aria-label={label} title={label} style={{ width: 28, height: 28, flexShrink: 0, borderRadius: 14, background, color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <Icon size={17} strokeWidth={2.6} />
+    <span role="img" aria-label={label} title={label} style={{ width: 24, height: 24, borderRadius: 7, background, border: answer === undefined ? "2px solid var(--field)" : "none", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {answer === true && <CheckIcon size={17} strokeWidth={3.2} />}
+      {answer === false && <CloseIcon size={17} strokeWidth={3.2} />}
     </span>
+  );
+}
+
+// Pick another published lesson for today.
+function ChangeLessonSheet({ worker, briefing, lessons, onClose }: { worker: WorkerWithStatus; briefing: BriefingRow; lessons: Lesson[]; onClose: () => void }) {
+  const { api } = useOwner();
+  const { busy, error, run } = useAction();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const pick = (lessonId: string) =>
+    run(lessonId, async () => {
+      await api(`/api/briefings/${encodeURIComponent(briefing.id)}`, { method: "PATCH", body: { lessonId } });
+      onClose();
+    });
+
+  return (
+    <div className="mm-scrim" onClick={onClose}>
+      <div className="mm-sheet" role="dialog" aria-modal="true" aria-labelledby="mm-change-title" onClick={(e) => e.stopPropagation()}>
+        <div className="mm-grabber" />
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <h1 id="mm-change-title" className="mm-h1" style={{ flex: 1, fontSize: 22 }}>
+            Today&apos;s lesson for {worker.name}
+          </h1>
+          <button type="button" aria-label="Close" className="mm-icon-btn" onClick={onClose}>
+            <CloseIcon size={22} strokeWidth={2.4} />
+          </button>
+        </div>
+        <ErrorBox error={error} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {[...lessons]
+            .sort((a, b) => a.category.localeCompare(b.category))
+            .map((l) => {
+              const current = l.id === briefing.lessonId;
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  aria-pressed={current}
+                  disabled={!!busy || current}
+                  onClick={() => pick(l.id)}
+                  style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 52, padding: "6px 12px", textAlign: "left", borderRadius: 14, border: `2px solid ${current ? "var(--soy)" : "var(--field)"}`, background: current ? "var(--cream)" : "#fff", color: "var(--soy)", fontSize: 15, fontWeight: 800, cursor: "pointer" }}
+                >
+                  <CategoryTile category={l.category} />
+                  <span style={{ flex: 1 }}>{l.title}</span>
+                  {busy === l.id ? <span className="mm-sub">Saving…</span> : current && <CheckIcon size={20} strokeWidth={3} />}
+                </button>
+              );
+            })}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -706,22 +764,41 @@ function WorkerHistory({
   now: string;
 }) {
   const todays = rows.find((b) => b.date === now);
+  const [changing, setChanging] = useState(false);
   return (
+    <div>
     <details open>
       <summary style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", minHeight: 44, cursor: "pointer", listStyle: "none" }}>
         <Avatar name={worker.name} size={36} state={avatarState(todays?.status)} />
         <span style={{ flex: 1, fontSize: 15, fontWeight: 800 }}>{worker.name}</span>
+        {todays && worker.optedIn && (
+          <button
+            type="button"
+            className="mm-icon-btn"
+            aria-label={`Change today's lesson for ${worker.name}`}
+            title="Change lesson"
+            onClick={(e) => {
+              e.preventDefault(); // inside <summary>: don't fold the row
+              setChanging(true);
+            }}
+          >
+            <PencilIcon size={20} strokeWidth={2.2} />
+          </button>
+        )}
         <SendAction worker={worker} briefing={todays} />
         <span className="chev" style={{ display: "flex" }}>
           <ChevronDown size={18} color="#6B5345" strokeWidth={2.6} />
         </span>
       </summary>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "0 14px 10px 62px" }}>
-        {rows.length === 0 && <span className="mm-sub">No briefings this week.</span>}
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "0 14px 10px" }}>
+        {rows.length === 0 && <span className="mm-sub" style={{ paddingLeft: 48 }}>No briefings this week.</span>}
         {rows.map((b) => {
           const lesson = lessons.find((l) => l.id === b.lessonId);
           return (
             <Link key={b.id} href={`/briefings/${b.lessonId}`} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, textDecoration: "none", color: "var(--soy)" }}>
+              <span style={{ width: 36, flexShrink: 0, display: "flex", justifyContent: "center", marginRight: 2 }}>
+                <AnswerBox briefing={b} />
+              </span>
               <CategoryTile category={lesson?.category ?? "other"} />
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
                 <span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.25 }}>{b.lessonTitle}</span>
@@ -730,11 +807,12 @@ function WorkerHistory({
                   {b.sentAt ? ` · ${fmtTime(b.sentAt)}` : ""}
                 </span>
               </span>
-              <StatusIcon briefing={b} />
             </Link>
           );
         })}
       </div>
     </details>
+    {changing && todays && <ChangeLessonSheet worker={worker} briefing={todays} lessons={lessons} onClose={() => setChanging(false)} />}
+    </div>
   );
 }

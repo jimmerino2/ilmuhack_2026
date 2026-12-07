@@ -2,7 +2,7 @@
 // always send by hand (mock mode, outside hours, or before the worker has opted in).
 import { notFound, validation } from "./api";
 import { today } from "./dates";
-import { briefingStatus } from "./briefings";
+import { asUnread, briefingStatus } from "./briefings";
 import * as store from "./store";
 import { inviteText, waMeLink, waShareLink } from "./share";
 import { stallFile } from "./static";
@@ -46,10 +46,7 @@ export async function resendBriefing(briefingId: string) {
   const b = await store.getById("briefings", briefingId);
   if (!b) throw notFound("Briefing");
   if (b.date !== today()) throw validation("Only today's briefing can be resent");
-  // upsert replaces the record: update() cannot remove fields.
-  const { startedAt, completedAt, understood, hygiene, ...unread } = b;
-  void [startedAt, completedAt, understood, hygiene];
-  await store.upsert("briefings", unread);
+  await store.upsert("briefings", asUnread(b));
   return sendBriefingNow(briefingId, { anyTime: true });
 }
 
