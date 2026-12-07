@@ -224,3 +224,33 @@ About 2,000 input tokens per call is mostly the full Stall Profile, which every 
 ### TTS per language
 All four clips (en, bn, ne, ms) are **mock silent MP3s** (8,340 bytes each): there is no `TTS_API_KEY` or
 `GOOGLE_TTS_API_KEY`. The gateway lists no TTS or STT models, so it can't stand in for them.
+
+## Browser speech instead of paid TTS (7 Dec 2026, evening)
+
+- **Decision (yours): no paid audio keys.** The gateway has no TTS or STT, so audio is spoken by the
+  browser (`window.speechSynthesis`) and voice input is the phone keyboard's mic.
+- **`speak: { text, lang }` on every lesson title and step** (worker view and `GET /api/lessons/:id`).
+  The BCP-47 map is en-US, ms-MY, zh-CN, bn-BD, ne-NP, my-MM, id-ID. Decision: `speak.lang` follows the
+  text actually shown. Where a translation is missing the step shows the English source, so it is spoken
+  `en-US`; a Bengali voice reading English would be unintelligible.
+- **No silent MP3 anywhere.** With no TTS key, `audioUrl` is `null`, `/api/audio` returns
+  `422 NO_TTS_PROVIDER`, and WhatsApp briefings send no audio message. Real TTS still works unchanged
+  once `TTS_API_KEY` or `GOOGLE_TTS_API_KEY` is set.
+- **smoke.sh** reads `/api/health`: with no TTS key it expects `422 NO_TTS_PROVIDER` from `/api/audio`;
+  with one it expects `200 audio/mpeg`.
+
+### ai-check re-run: verifying the two prompt fixes (3rd real run)
+| | Before (run 2) | After (run 3) |
+|---|---|---|
+| Owner questions | 3, one asked a fact already in the profile ("confirm cash vs e-wallet?") | 2, both genuine gaps: "remove the clips before serving?", "where do clips go after service and payment?" |
+| bn title | "পরিবেশন পদ্ধতি: কাপ, ক্লিপ এবং পেমেন্ট **ব্যবহার করুন**।" (added "use") | "পরিবেশন পদ্ধতি: কাপ, ক্লিপ এবং পেমেন্ট" (no extra words) |
+| ne title | "सेवा प्रणाली: कप, क्लिप र भुक्तानी" | unchanged, faithful |
+| ms title | "Sistem Hidangan: Cawan, Klip, dan Pembayaran" | unchanged, faithful |
+| Grounding | nothing invented | nothing invented (automatic check + manual review) |
+| Dish names in bn/ne/ms | kept | kept |
+
+**Both fixes are verified.** A side effect to watch: the steps came out terser ("Give customer a blue
+numbered cup.") and step 1 lost "every" from the instruction. The meaning still holds, so I left it.
+
+Latency this run: buildLesson 1.73 s (2,013 in / 222 out tokens), translateSteps 1.79 s avg over 3 calls
+(6,057 / 663), parseMistake 1.08 s (2,178 / 56). TTS was skipped for all four languages (no provider, browser speech).
