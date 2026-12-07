@@ -228,8 +228,10 @@ Generates TTS on demand from the step's translation. Add `&v=<lesson updatedAt>`
 |---|---|---|
 | GET | `/api/whatsapp/webhook` | Meta verification: return `hub.challenge` if `hub.verify_token === WA_VERIFY_TOKEN` |
 | POST | `/api/whatsapp/webhook` | Handles incoming messages (below). **Always return 200 quickly**, even on errors, or Meta will retry |
-| POST (GET also accepted, which is what Vercel cron sends) | `/api/cron/morning` | cron: `briefings/generate` → send template `daily_briefing_ready` to each worker → set `sentAt` |
-| POST | `/api/cron/closing` | cron: send the owner "Any mistakes today?" with buttons [All good] [Log one] |
+| POST or GET | `/api/cron/morning` | cron: `briefings/generate` → send template `daily_briefing_ready` to each worker → set `sentAt` |
+| POST or GET | `/api/cron/closing` | cron: send the owner "Any mistakes today?" with buttons [All good] [Log one] |
+
+Both cron routes accept GET as well as POST, because Vercel cron calls them with GET. Both need `Authorization: Bearer <CRON_SECRET>`.
 
 What the webhook handles:
 - Worker replies **YES** → `optedIn = true`
@@ -240,6 +242,13 @@ What the webhook handles:
 
 Match the sender's phone number against workers and `OWNER_PHONE`, and ignore numbers you don't recognise.
 Audio messages on WhatsApp use `{ type: "audio", audio: { link: "<public /api/audio URL>" } }` (MP3 is accepted).
+
+**Sending rules (implemented in `lib/whatsapp.ts`):**
+- Proactive sends (the morning template, approved feedback) only go out 6:30–7:30 MYT.
+- Replies to a worker's own tap (START, Understand) are allowed until 15:00 MYT, when the stall closes.
+- In mock mode (no `WA_TOKEN`) nothing is sent, so these time checks are skipped and the demo can trigger the crons at any time.
+- `POST /api/feedback/:id/approve` sends on WhatsApp only when live credentials are set, the worker is opted in, it is inside the briefing window and the worker's 24-hour window is open. Otherwise it returns `waLink` (a `wa.me` link) and sets `status: "sent"`.
+- The owner's "Any mistakes today?" buttons are free-form, so they only deliver within 24 hours of the owner's last message to the bot.
 
 **Cron timing:** Vercel cron runs in UTC, so 6:45 MYT = `45 22 * * *` and 15:00 MYT = `0 7 * * *`. On Vercel's free (Hobby) plan cron timing isn't precise, so for the demo trigger these endpoints by hand or use a free external cron such as cron-job.org.
 
