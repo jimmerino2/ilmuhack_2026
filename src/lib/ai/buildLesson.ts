@@ -7,7 +7,9 @@ import { flagsAsQuestions, groundingFlags } from "./grounding";
 
 const TASK = `You turn the owner's instruction into ONE short training lesson for foreign kitchen/serving staff.
 Return JSON: {"title": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
-"steps": [{"text": string, "icon": one emoji}], "questions_for_owner": string[]}`;
+"steps": [{"text": string, "icon": one emoji}], "questions_for_owner": string[]}
+Ask in questions_for_owner only about facts the lesson needs that are NOT already in the Stall Profile
+or the instruction (e.g. the profile already says staff tell the owner cash or e-wallet: don't ask that).`;
 
 export async function buildLesson(
   instruction: string,

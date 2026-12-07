@@ -342,7 +342,7 @@ UPSTASH_REDIS_REST_URL=   # redis driver; if empty, KV_REST_API_URL is used
 UPSTASH_REDIS_REST_TOKEN= # redis driver; if empty, KV_REST_API_TOKEN is used
 KV_REST_API_URL=          # set automatically by Vercel's Upstash integration
 KV_REST_API_TOKEN=
-LLM_BASE_URL=           # OpenAI-compatible chat API (empty = OpenAI)
+LLM_BASE_URL=           # OpenAI-compatible chat API (empty = OpenAI). A bare host gets /v1 appended
 LLM_API_KEY=            # empty = mock AI
 LLM_MODEL=              # default gpt-4o-mini
 LLM_VISION_MODEL=       # for readMenu (menu photo); default LLM_MODEL

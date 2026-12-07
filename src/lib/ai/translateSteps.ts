@@ -8,6 +8,7 @@ import { missingTerms, protectedTerms } from "./dishNames";
 const TASK = (langName: string) => `Translate each text into ${langName} for kitchen staff who read it on a phone.
 Keep dish names in Chinese + English exactly as on the menu (e.g. "滑雞 Sliced Chicken"); never translate them away.
 Keep numbers and RM prices unchanged. Keep each item under 10 words, same order, same count.
+Translate a title as a title: don't add verbs or words that aren't in it.
 Return JSON: {"translations": string[]}`;
 
 // Translates a list of texts (publish passes [title, ...step texts]) into `lang`.

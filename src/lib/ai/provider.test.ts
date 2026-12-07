@@ -96,3 +96,14 @@ describe("translateSteps dish-name check", () => {
     await expect(translateSteps(src, "ms")).resolves.toEqual([src[0], "Basuh tangan."]);
   });
 });
+
+describe("normalizeBaseUrl", () => {
+  it("adds /v1 to a bare host and keeps explicit paths", async () => {
+    const { normalizeBaseUrl } = await import("./provider");
+    expect(normalizeBaseUrl("https://llm.example.ai")).toBe("https://llm.example.ai/v1");
+    expect(normalizeBaseUrl("https://llm.example.ai/")).toBe("https://llm.example.ai/v1");
+    expect(normalizeBaseUrl("https://api.example.com/v1/")).toBe("https://api.example.com/v1");
+    expect(normalizeBaseUrl("https://gw.example.com/openai/v1")).toBe("https://gw.example.com/openai/v1");
+    expect(normalizeBaseUrl("  ")).toBeUndefined();
+  });
+});

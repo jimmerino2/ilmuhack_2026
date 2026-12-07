@@ -166,3 +166,61 @@ None. ai-check ran once, in mock mode; 1 of the 2 allowed runs is unused.
    must be approved in WhatsApp Manager with exactly those parameters.
 4. **Still open from before:** `git push` is refused (skyfoojs has no write access to
    jimmerino2/ilmuhack_2026), and the Vercel token can't be used by the CLI. Nothing was pushed or deployed.
+
+## ai-check with a real LLM (7 Dec 2026, afternoon)
+
+Setup: `LLM_BASE_URL` = an OpenAI-compatible gateway (bare host, 56 models on `/v1/models`; host kept out of the repo) and
+`LLM_MODEL=gemini/gemini-3.1-flash-lite-preview`. STT and TTS have no keys, so they stayed mock.
+
+- **Attempt 1 failed before reaching the model:** `404 Unknown request URL: POST /chat/completions`.
+  The gateway serves the OpenAI API under `/v1` (`/v1/models` → 200, `/models` → 404), and the SDK
+  appends `/chat/completions` straight to the base URL. Two requests got 404s; no tokens were used.
+- **Fix (decision): a bare host in `LLM_BASE_URL` / `STT_BASE_URL` / `TTS_BASE_URL` gets `/v1` appended;
+  a URL with a path is used as given.** Every OpenAI-compatible gateway I know serves `/v1`, so a bare
+  host is almost always a missing `/v1`. Unit-tested. `.env` was not edited.
+- **Attempt 2 (the real run): all checks passed.** This was the second ai-check run against the paid key.
+  The first got 404s before any model call.
+
+### Grounding test (manual review on top of the automatic check)
+Instruction: blue numbered cup → same number clipped on the plate → price clipped on the plate → serve
+to the cup with the same number → collect the price on the clip.
+
+| Lesson part | In the instruction / profile? |
+|---|---|
+| Title "Serving System: Cups, Clips, and Payments" | Yes. "Payments" is a fair label (profile §4 Payment) |
+| 1 "Give every customer a blue numbered cup." | Yes (instruction) |
+| 2 "Attach the matching number clip to their plate." | Yes (instruction) |
+| 3 "Attach the correct price clip to the plate." | Yes (instruction; profile §4 Pricing) |
+| 4 "Serve the plate to the matching numbered cup." | Yes (instruction) |
+| 5 "Collect the exact amount shown on the clip." | Yes. "exact" is wording, not a new fact |
+| Q "Confirm cash vs e-wallet after every transaction?" | **Unneeded:** the profile already says staff tell the owner cash or e-wallet |
+| Q "Customer loses their cup or clip?" | Genuine gap, correctly asked |
+| Q "Where on the plate do clips go?" | Genuine gap, correctly asked |
+
+**Result: nothing invented.** No new times, temperatures, amounts, prices, dishes or rules. The automatic check
+(numbers and Chinese text) also found nothing. All steps are ≤ 10 words.
+
+### Other observations and fixes
+- **Translations kept dish names verbatim in bn, ne and ms** (`滑雞 Sliced Chicken`, `雞絲 Shredded Chicken`);
+  the post-check never had to retry.
+- **The bn title had a verb added** ("…ব্যবহার করুন" = "…use"). Fix: the translate prompt now says to translate
+  titles as titles. The ms step 1 dropped "every" ("Beri pelanggan cawan bernombor biru"); that's minor and left as is.
+- **Unneeded owner question.** Fix: the buildLesson prompt now says to ask only about facts not already in
+  the profile or instruction.
+- **Both prompt fixes are unverified against the model** (that would need a third paid run).
+- **parseMistake** read the Malay note correctly: Ali, `wrong_customer`, note "Ali served the meal for cup 12
+  to the wrong table."
+
+### Latency and tokens (real calls)
+| Function | Calls | Avg latency | Tokens in / out (total) |
+|---|---|---|---|
+| buildLesson | 1 | 2.41 s | 1,962 / 253 |
+| translateSteps | 3 (bn, ne, ms) | 1.42 s | 6,015 / 500 |
+| parseMistake | 1 | 0.82 s | 2,178 / 46 |
+| readMenu | skipped (no `docs/menu.jpg`) | – | – |
+
+About 2,000 input tokens per call is mostly the full Stall Profile, which every prompt must include.
+
+### TTS per language
+All four clips (en, bn, ne, ms) are **mock silent MP3s** (8,340 bytes each): there is no `TTS_API_KEY` or
+`GOOGLE_TTS_API_KEY`. The gateway lists no TTS or STT models, so it can't stand in for them.

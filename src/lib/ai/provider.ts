@@ -14,10 +14,25 @@ export const visionModel = () => process.env.LLM_VISION_MODEL || model();
 // Each capability can live on a different provider, so each has its own base URL.
 // STT/TTS default to OpenAI's API, not LLM_BASE_URL: an LLM-only endpoint (e.g. ILMU)
 // usually has no /audio routes.
+// The SDK appends "/chat/completions" etc. to the base URL. OpenAI-compatible servers (LiteLLM
+// proxies, most gateways) serve those under /v1, so a bare host like "https://llm.example.ai"
+// gets "/v1" added. A URL that already has a path is used as given.
+export function normalizeBaseUrl(raw: string | undefined): string | undefined {
+  const s = raw?.trim();
+  if (!s) return undefined;
+  try {
+    const u = new URL(s);
+    if (u.pathname === "/" || u.pathname === "") return `${u.origin}/v1`;
+  } catch {
+    return s; // not a URL: let the SDK report it
+  }
+  return s.replace(/\/+$/, "");
+}
+
 const BASE_URL: Record<KeyName, () => string | undefined> = {
-  LLM_API_KEY: () => process.env.LLM_BASE_URL || undefined,
-  STT_API_KEY: () => process.env.STT_BASE_URL || undefined,
-  TTS_API_KEY: () => process.env.TTS_BASE_URL || undefined,
+  LLM_API_KEY: () => normalizeBaseUrl(process.env.LLM_BASE_URL),
+  STT_API_KEY: () => normalizeBaseUrl(process.env.STT_BASE_URL),
+  TTS_API_KEY: () => normalizeBaseUrl(process.env.TTS_BASE_URL),
 };
 
 const clients = new Map<KeyName, OpenAI>();
