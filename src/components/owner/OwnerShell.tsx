@@ -44,7 +44,7 @@ export function OwnerShell({ children }: { children: ReactNode }) {
 
 function Frame({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const { mock } = useOwner();
+  const { mock, demo } = useOwner();
   const [sheet, setSheet] = useState<{ workerId?: string } | null>(null);
   const open = useCallback((workerId?: string) => setSheet({ workerId }), []);
   const close = useCallback(() => setSheet(null), []);
@@ -59,7 +59,7 @@ function Frame({ children }: { children: ReactNode }) {
       <div className="mm-app">
         {(mock.whatsapp || mock.llm) && (
           <div className="mm-demo" role="status">
-            Demo mode: {[mock.llm && "AI gives sample text", mock.whatsapp && "WhatsApp sends nothing (use the WhatsApp links)"].filter(Boolean).join(" · ")}
+            {demo ? "Demo account" : "Test mode"}: {[mock.llm && "AI gives sample text", mock.whatsapp && "WhatsApp sends nothing (use the WhatsApp links)"].filter(Boolean).join(" · ")}
           </div>
         )}
         {children}

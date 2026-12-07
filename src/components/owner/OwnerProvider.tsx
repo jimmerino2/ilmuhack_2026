@@ -33,6 +33,8 @@ interface OwnerCtx {
   version: number;
   refresh: () => void;
   signOut: () => void;
+  // Signed in to the sample sandbox, not the real stall.
+  demo: boolean;
   // From GET /api/health. In mock mode WhatsApp sends nothing, so screens offer the wa.me links.
   mock: { llm: boolean; whatsapp: boolean };
 }
@@ -98,7 +100,7 @@ export function OwnerProvider({ children }: { children: ReactNode }) {
   if (token === undefined) return <div className="mm-app" />;
   if (!token) return <SignIn />;
 
-  return <Ctx.Provider value={{ api, version, refresh, signOut, mock }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ api, version, refresh, signOut, demo: token === "demo", mock }}>{children}</Ctx.Provider>;
 }
 
 // Checks phone + key with POST /api/auth/login before keeping the key, so a typo shows here, not as 401s later.
