@@ -1,0 +1,291 @@
+# StallMate: Backend API Spec
+
+Next.js (App Router) + TypeScript. **No database**: static config lives in JSON files in the repo, and runtime data goes through a small `store` layer (see §2).
+All times are Asia/Kuala_Lumpur. Dates are `YYYY-MM-DD`.
+
+Priority: **P0** = needed for the demo · **P1** = makes the WhatsApp flow work · **P2** = only if time allows.
+
+---
+
+## 1. Response format and auth
+
+```ts
+// success
+{ "ok": true, "data": ... }
+// error
+{ "ok": false, "error": { "code": "NOT_FOUND" | "VALIDATION" | "UNAUTHORIZED" | "AI_ERROR" | "INTERNAL", "message": string } }
+```
+
+- **Owner endpoints:** header `x-owner-token: <OWNER_TOKEN>` (from env). Keep it simple: one stall, one owner.
+- **Worker endpoints:** no login. Access uses the briefing's random `token` in the URL (`/b/<token>`).
+- **Cron endpoints:** header `Authorization: Bearer <CRON_SECRET>`.
+- **WhatsApp webhook:** verified with `WA_VERIFY_TOKEN` (GET) and optionally the `x-hub-signature-256` header (POST).
+- Validate every request body with **zod**.
+
+---
+
+## 2. Storage
+
+```
+data/
+  static/                 # committed, read-only at runtime
+    stall.json            # Stall Profile (from Stall_Profile_Miao_Miao.md), menu, hours
+    languages.json        # supported languages + labels
+    hygiene.json          # hygiene checklist items with translations
+    mistake-types.json    # wrong_customer, wrong_price, hygiene, prep, cleaning → linked lessonId
+    starter-lessons.json  # seed lessons (published), with translations
+  runtime/                # written by the app
+    workers.json  lessons.json  briefings.json  mistakes.json
+    closing-checks.json  pins.json  feedback.json
+```
+
+`lib/store.ts` exposes `getAll(collection)`, `getById`, `insert`, `update`, `remove`, with two drivers:
+- `file` driver (local dev): reads and writes `data/runtime/*.json`, using a write queue so concurrent writes don't corrupt files.
+- `redis` driver (production): one Upstash Redis key per collection, holding the JSON array.
+
+The driver is picked with `STORE_DRIVER=file|redis`.
+
+> ⚠️ **Vercel's filesystem is read-only** (only `/tmp` is writable, and it gets wiped). JSON file writes will **not** persist on Vercel. Use the `redis` driver with Upstash's free tier there, or host on a server with a persistent disk.
+
+Audio is **not stored**. `GET /api/audio` generates TTS on demand and returns it with a long cache header (§3.8).
+
+---
+
+## 3. Types
+
+```ts
+type Lang = "en" | "ms" | "zh" | "bn" | "ne" | "my" | "id"; // extend in languages.json
+
+interface Worker {
+  id: string; name: string; phone: string;      // phone in E.164 without "+": 60123456789
+  language: Lang; startDate: string;
+  optedIn: boolean; active: boolean;
+}
+
+interface LessonStep {
+  stepNo: number;
+  text: string;                                  // source language (owner's)
+  icon?: string;                                 // emoji or /public/icons/*.svg
+  imageUrl?: string;
+  translations: Partial<Record<Lang, string>>;
+}
+
+interface Lesson {
+  id: string; title: string;
+  titleTranslations: Partial<Record<Lang, string>>;
+  category: "hygiene" | "serving" | "prep" | "cleaning" | "pricing" | "other";
+  sourceText: string;
+  status: "draft" | "published";
+  isStarter: boolean; starterOrder?: number;     // 1..7 for the new-worker track
+  mistakeTypeId?: string;                        // which mistake this lesson fixes
+  steps: LessonStep[];
+  questionsForOwner: string[];                   // facts the AI refused to guess
+  createdAt: string;
+}
+
+type BriefingReason = "pin" | "mistake" | "dont_understand" | "starter" | "rotation";
+
+interface Briefing {
+  id: string; token: string;                     // token = random 24 chars, used in /b/<token>
+  workerId: string; date: string;
+  lessonId: string; reason: BriefingReason;
+  sentAt?: string; startedAt?: string; completedAt?: string;
+  hygiene?: Record<string, boolean>;             // itemId -> ticked
+  understood?: boolean;                          // Understand ✓ / Don't understand ?
+}
+
+interface Mistake {
+  id: string; workerId: string; mistakeTypeId: string;
+  note: string; source: "app" | "whatsapp";
+  loggedAt: string; date: string; confirmed: boolean;
+}
+
+interface ClosingCheck { date: string; allGood: boolean; at: string; }
+interface Pin { id: string; lessonId: string; dateFrom: string; dateTo: string; }
+
+interface FeedbackDraft {
+  id: string; workerId: string; textSrc: string; textTranslated: string;
+  status: "pending" | "approved" | "sent";
+}
+```
+
+**Streak (computed, never stored):** the number of closing-check dates after the worker's last confirmed mistake (and on or after their `startDate`). This makes a streak mean "the owner confirmed no mistakes", as the roadmap intends. For a demo with no closing checks yet, fall back to counting calendar days.
+
+---
+
+## 4. Endpoints
+
+### 4.1 Stall (owner)
+| P | Method | Path | Body / query | Returns |
+|---|---|---|---|---|
+| P0 | GET | `/api/stall` | – | `{ profile, menu, mistakeTypes, hygieneItems, languages }` |
+| P2 | PUT | `/api/stall/profile` | `{ profile }` | saved profile with `approvedAt` |
+| P2 | POST | `/api/onboarding/menu` | multipart `image` | `{ items: [{no, nameEn, nameZh, price?, sizes?, range?}] }` (owner confirms in the UI) |
+| P2 | POST | `/api/onboarding/profile` | `{ answers: [{q, a}], menu }` | `{ profile, questionsForOwner }` |
+
+### 4.2 Workers (owner)
+| P | Method | Path | Body | Returns |
+|---|---|---|---|---|
+| P0 | GET | `/api/workers` | – | `Worker[]` with `streak` and `todayBriefing` status added |
+| P0 | POST | `/api/workers` | `{ name, phone, language, startDate? }` | `Worker` |
+| P0 | PATCH | `/api/workers/:id` | partial `Worker` | `Worker` |
+
+### 4.3 Lessons (owner)
+| P | Method | Path | Body / query | Returns |
+|---|---|---|---|---|
+| P0 | GET | `/api/lessons` | `?status=draft\|published` | `Lesson[]` |
+| P0 | GET | `/api/lessons/:id` | `?lang=bn` | `Lesson` (with steps in `lang` if given) |
+| P0 | POST | `/api/lessons/generate` | `{ text, category?, mistakeTypeId? }` **or** multipart `audio` | draft `Lesson` + `questionsForOwner` |
+| P0 | PATCH | `/api/lessons/:id` | `{ title?, steps?, category?, mistakeTypeId? }` | `Lesson` |
+| P0 | POST | `/api/lessons/:id/publish` | – | translates into every active worker language → `status: "published"` |
+| P1 | DELETE | `/api/lessons/:id` | – | `{ deleted: true }` |
+
+`generate` pipeline: (audio → speech-to-text) → LLM with the **full Stall Profile** + the grounding rules → `{ title, category, steps[{text, icon}], questionsForOwner[] }`.
+
+### 4.4 Pins (owner)
+| P | Method | Path | Body | Returns |
+|---|---|---|---|---|
+| P1 | GET | `/api/pins` | – | `Pin[]` |
+| P1 | POST | `/api/pins` | `{ lessonId, dateFrom, dateTo }` | `Pin` |
+| P1 | DELETE | `/api/pins/:id` | – | `{ deleted: true }` |
+
+### 4.5 Briefings
+| P | Method | Path | Auth | Body / query | Returns |
+|---|---|---|---|---|---|
+| P0 | POST | `/api/briefings/generate` | owner or cron | `{ date? }` | `Briefing[]`. **Idempotent**: one per worker per date; existing ones are returned unchanged |
+| P0 | GET | `/api/briefings` | owner | `?date=` | `Briefing[]` + worker names |
+| P0 | GET | `/api/b/:token` | token | – | worker view (below) |
+| P0 | POST | `/api/b/:token/start` | token | – | sets `startedAt` |
+| P0 | POST | `/api/b/:token/hygiene` | token | `{ items: { [itemId]: boolean } }` | `Briefing` |
+| P0 | POST | `/api/b/:token/understood` | token | `{ understood: boolean }` | sets `completedAt` → `{ streak, message }` |
+
+Worker view response (`GET /api/b/:token`), already in the worker's language:
+```json
+{
+  "worker": { "name": "Ali", "language": "bn" },
+  "date": "2026-12-08",
+  "hygiene": [{ "id": "mask", "label": "মাস্ক", "icon": "😷" }],
+  "lesson": {
+    "id": "l_cup_clip", "title": "...",
+    "steps": [{ "stepNo": 1, "text": "...", "icon": "🔵", "audioUrl": "/api/audio?lesson=l_cup_clip&step=1&lang=bn" }]
+  },
+  "streak": 6,
+  "status": { "startedAt": null, "completedAt": null }
+}
+```
+
+**Scheduler** (`lib/scheduler.ts`, a pure function that's easy to test). For each active, opted-in worker, pick **one** lesson, checking the rules in this order:
+1. Pin covering today → that lesson
+2. A confirmed mistake yesterday (or since their last briefing) → that mistake type's `lessonId`
+3. Their last briefing marked `understood: false` → the same lesson again
+4. Worker started less than 7 days ago → the next starter lesson they haven't done yet (`starterOrder`)
+5. Otherwise → the published lesson this worker saw longest ago (or has never seen)
+
+Save which rule fired in `reason`, so the owner's page can show "why this lesson".
+
+### 4.6 Mistakes and closing check (owner)
+| P | Method | Path | Body / query | Returns |
+|---|---|---|---|---|
+| P0 | GET | `/api/mistakes` | `?from=&to=&workerId=` | `Mistake[]` |
+| P0 | POST | `/api/mistakes` | `{ workerId, mistakeTypeId, note? }` | `Mistake` (`confirmed: true`, `source: "app"`) |
+| P1 | POST | `/api/mistakes/parse` | `{ text }` or multipart `audio` | draft `Mistake` (`confirmed: false`) |
+| P1 | POST | `/api/mistakes/:id/confirm` | – | `Mistake` |
+| P0 | DELETE | `/api/mistakes/:id` | – | `{ deleted: true }` |
+| P0 | POST | `/api/closing-check` | `{ date?, allGood }` | `ClosingCheck` (upsert by date) |
+
+### 4.7 Dashboard (owner)
+| P | Method | Path | Query | Returns |
+|---|---|---|---|---|
+| P0 | GET | `/api/dashboard` | `?date=` | see below |
+
+```json
+{
+  "date": "2026-12-08",
+  "completion": [{ "workerId": "w1", "name": "Ali", "status": "completed|started|sent|not_sent", "lessonTitle": "...", "reason": "mistake" }],
+  "streaks": [{ "workerId": "w1", "name": "Ali", "streak": 6 }],
+  "mistakesThisWeek": [{ "mistakeTypeId": "wrong_customer", "label": "Wrong customer", "count": 2 }],
+  "dontUnderstand": [{ "workerId": "w2", "lessonId": "l_lookalike", "date": "2026-12-07" }],
+  "closingCheckDone": false
+}
+```
+
+### 4.8 Audio (public)
+| P | Method | Path | Query | Returns |
+|---|---|---|---|---|
+| P0 | GET | `/api/audio` | `?lesson=&step=&lang=` | `audio/mpeg`, with `Cache-Control: public, max-age=31536000, immutable` |
+
+Generates TTS on demand from the step's translation. Add `&v=<lesson updatedAt>` to the URL so edited lessons get fresh audio.
+
+### 4.9 Feedback (owner) – P2
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/api/feedback/draft` | `{ workerId }` | `FeedbackDraft` (1 encouraging line + 1 gentle tip, from mistakes and streak) |
+| POST | `/api/feedback/:id/approve` | `{ text? }` | sends via WhatsApp, or returns a `wa.me` link → `status: "sent"` |
+
+### 4.10 WhatsApp – P1
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/whatsapp/webhook` | Meta verification: return `hub.challenge` if `hub.verify_token === WA_VERIFY_TOKEN` |
+| POST | `/api/whatsapp/webhook` | Handles incoming messages (below). **Always return 200 quickly**, even on errors, or Meta will retry |
+| POST | `/api/cron/morning` | cron: `briefings/generate` → send template `daily_briefing_ready` to each worker → set `sentAt` |
+| POST | `/api/cron/closing` | cron: send the owner "Any mistakes today?" with buttons [All good] [Log one] |
+
+What the webhook handles:
+- Worker replies **YES** → `optedIn = true`
+- Worker taps **START** → sets `startedAt`, then sends (within the 24-hour window) the hygiene list, each lesson step as text + image, one audio message, and buttons [Understand ✓] [Don't understand ?]. Always include the `/b/<token>` link as a fallback.
+- Worker taps Understand or Don't understand → same logic as `POST /api/b/:token/understood`, then replies with the streak message
+- **Owner** sends a voice note or text → `mistakes/parse` → reply "Log: Ali, wrong customer?" with buttons [Confirm] [Cancel]
+- Owner taps **All good** or **Log one** → `closing-check`
+
+Match the sender's phone number against workers and `OWNER_PHONE`, and ignore numbers you don't recognise.
+Audio messages on WhatsApp use `{ type: "audio", audio: { link: "<public /api/audio URL>" } }` (MP3 is accepted).
+
+**Cron timing:** Vercel cron runs in UTC, so 6:45 MYT = `45 22 * * *` and 15:00 MYT = `0 7 * * *`. On Vercel's free (Hobby) plan cron timing isn't precise, so for the demo trigger these endpoints by hand or use a free external cron such as cron-job.org.
+
+---
+
+## 5. AI layer (`lib/ai/*`)
+
+One provider wrapper with an OpenAI-style interface (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`), so you can swap in the ILMU API if it's compatible. Every function returns validated JSON (parse with zod, retry once on failure).
+
+| Function | Input | Output |
+|---|---|---|
+| `buildLesson(instruction, profile)` | owner text + full Stall Profile | `{ title, category, steps[{text, icon}], questionsForOwner[] }` |
+| `translateSteps(steps, lang, profile)` | steps + target language | translated steps, **dish names kept in Chinese + English** |
+| `parseMistake(text, workers, mistakeTypes)` | owner note | `{ workerId, mistakeTypeId, note }` |
+| `readMenu(imageBase64)` | menu photo | menu items (P2) |
+| `draftFeedback(worker, mistakes, streak)` | log data | `{ textSrc }` (P2) |
+| `transcribe(audio)` | owner voice note | text (Whisper / ILMU STT) |
+| `tts(text, lang)` | step text | MP3 buffer |
+
+System rules included in every generation prompt:
+```
+Use ONLY facts from the Stall Profile and the owner's instruction.
+If a needed fact is missing (time, temperature, amount, price), do NOT guess.
+Return it under "questions_for_owner".
+Steps: max 10 words, one action each, simple verbs.
+Keep dish names in Chinese + English as on the menu.
+Output JSON.
+```
+
+---
+
+## 6. Environment variables
+
+```
+OWNER_TOKEN=            # owner API header
+OWNER_PHONE=60103625688 # replace with the real owner number
+CRON_SECRET=
+STORE_DRIVER=file       # file | redis
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+LLM_BASE_URL=
+LLM_API_KEY=
+LLM_MODEL=
+STT_API_KEY=
+TTS_API_KEY=
+WA_TOKEN=               # Meta Cloud API access token
+WA_PHONE_NUMBER_ID=
+WA_VERIFY_TOKEN=
+APP_URL=                # public base URL, used for /b/<token> links and audio links
+```
