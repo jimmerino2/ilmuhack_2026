@@ -145,6 +145,8 @@ interface FeedbackDraft {
 |---|---|---|---|---|
 | P0 | GET | `/api/stall` | – | `{ profile, menu, mistakeTypes, hygieneItems, languages }` |
 | P2 | PUT | `/api/stall/profile` | `{ profile }` | saved profile with `approvedAt` |
+| P1 | PUT | `/api/stall/menu` | `{ items }` as returned by `onboarding/menu` (1–60) | `MenuItem[]`: the menu after applying `items` by `no`. Dishes not listed are kept; a new price clears `needsConfirm` |
+| P1 | PUT | `/api/stall/times` | `{ open, close, briefingTime }` as `HH:MM` MYT. `briefingTime` 05:00–11:00, `close` after `open` | the same. Replaces `hours.options` with the owner's one entry and sets `profile.briefingTime` (default 06:45). Proactive sends are allowed from 15 min before to 45 min after it; the scheduler calling `/api/cron/morning` must be set to match |
 | P2 | POST | `/api/onboarding/menu` | multipart `image` | `{ items: [{no, nameEn, nameZh, price?, sizes?, range?}] }` (owner confirms in the UI) |
 | P2 | POST | `/api/onboarding/profile` | `{ answers: [{q, a}], menu }` | `{ profile, questionsForOwner }` |
 | P1 | POST | `/api/onboarding/starter-lessons` | `{ count?: 1..6 }` (default 6) | `Lesson[]`: new **drafts** written from the saved profile (`isStarter: true`, `starterOrder` 1..n), with grounding questions. Each call adds new drafts; publish the ones you keep |

@@ -14,4 +14,13 @@ const JOIN_CONFIRMED: Record<Lang, string> = {
   id: "Anda sudah terdaftar! Briefing Anda datang setiap pagi sekitar pukul 6:45.",
 };
 
-export const joinConfirmedText = (lang: Lang): string => JOIN_CONFIRMED[lang] ?? JOIN_CONFIRMED.en;
+// First digit of each script, for the languages that don't write the time with 0-9.
+const ZERO: Partial<Record<Lang, number>> = { bn: 0x09e6, ne: 0x0966, my: 0x1040 };
+
+export function joinConfirmedText(lang: Lang, briefingTime = "06:45"): string {
+  const known = lang in JOIN_CONFIRMED ? lang : "en";
+  const zero = ZERO[known];
+  const local = (t: string) => (zero ? t.replace(/\d/g, (d) => String.fromCodePoint(zero + Number(d))) : t);
+  const time = briefingTime.replace(/^0/, "");
+  return JOIN_CONFIRMED[known].replace(local("6:45"), local(time));
+}

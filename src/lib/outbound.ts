@@ -7,8 +7,9 @@ import { inviteText, waMeLink, waShareLink } from "./share";
 import { stallFile } from "./static";
 import { briefingLink } from "./urls";
 import {
-  FALLBACK, inboundWindowOpen, inBriefingWindow, inReplyHours, isLive, sendTemplateOrFallback, TEMPLATES,
+  briefingWindow, FALLBACK, inboundWindowOpen, inBriefingWindow, inReplyHours, isLive, sendTemplateOrFallback, TEMPLATES,
 } from "./whatsapp";
+import { getTimes } from "./stall";
 import { requireWorker } from "./workers";
 
 export interface SendOutcome {
@@ -26,7 +27,8 @@ export async function inviteWorker(id: string): Promise<SendOutcome & { waLink: 
   if (!isLive()) return { sent: false, mock: true, reason: "mock mode: WhatsApp keys not set", waLink };
   if (!w.active) return { sent: false, mock: false, reason: "worker is inactive", waLink };
   if (w.optedIn) return { sent: false, mock: false, reason: "worker already opted in", waLink };
-  if (!inReplyHours()) return { sent: false, mock: false, reason: "outside work hours (6:30-15:00 MYT)", waLink };
+  const { briefingTime, close } = await getTimes();
+  if (!inReplyHours(new Date(), briefingTime, close)) return { sent: false, mock: false, reason: "outside work hours", waLink };
   const { fallback } = await sendTemplateOrFallback({
     to: w.phone,
     template: TEMPLATES.invite(),
@@ -48,7 +50,10 @@ export async function sendBriefingNow(briefingId: string) {
 
   if (!isLive()) return result({ sent: false, mock: true, reason: "mock mode: WhatsApp keys not set" });
   if (!w.active || !w.optedIn) return result({ sent: false, mock: false, reason: "worker has not opted in" });
-  if (!inBriefingWindow()) return result({ sent: false, mock: false, reason: "outside the briefing window (6:30-7:30 MYT)" });
+  const { briefingTime } = await getTimes();
+  if (!inBriefingWindow(new Date(), briefingTime)) {
+    return result({ sent: false, mock: false, reason: `outside the briefing window (${briefingWindow(briefingTime).label} MYT)` });
+  }
   const { fallback } = await sendTemplateOrFallback({
     to: w.phone,
     template: TEMPLATES.briefing(),

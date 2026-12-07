@@ -8,6 +8,7 @@ import { localizeLesson, requireLesson } from "./lessons";
 import { confirmMistake, deleteMistake, parseAndDraftMistake, saveClosingCheck } from "./mistakes";
 import { hygieneItems, mistakeTypes } from "./static";
 import * as store from "./store";
+import { getTimes } from "./stall";
 import {
   downloadMedia, freeformWindowOpen, inReplyHours,
   sendAudio, sendButtons, sendImage, sendText,
@@ -75,7 +76,7 @@ async function handleWorker(worker: Worker, action: string): Promise<void> {
   if (action === "YES") {
     await store.update("workers", worker.id, { optedIn: true });
     // Any inbound message opens WhatsApp's 24 h window, so a free-form reply is allowed here.
-    await sendText(worker.phone, joinConfirmedText(worker.language));
+    await sendText(worker.phone, joinConfirmedText(worker.language, (await getTimes()).briefingTime));
     return;
   }
   if (!worker.optedIn) return; // never message anyone who hasn't opted in
@@ -85,8 +86,13 @@ async function handleWorker(worker: Worker, action: string): Promise<void> {
     if (!b) return;
     const { message } = await markUnderstood(b.token, action === "UNDERSTOOD");
     const open = freeformWindowOpen(await store.getAll("briefings"), worker.id);
-    if (open && inReplyHours()) await sendText(worker.phone, message);
+    if (open && (await withinWorkHours())) await sendText(worker.phone, message);
   }
+}
+
+async function withinWorkHours(): Promise<boolean> {
+  const { briefingTime, close } = await getTimes();
+  return inReplyHours(new Date(), briefingTime, close);
 }
 
 // START: hygiene list, each step as text/image, one audio, then the two buttons.
@@ -98,7 +104,7 @@ async function sendBriefingPack(worker: Worker): Promise<void> {
   }
   if (!briefing) return;
   await startBriefing(briefing.token); // opens the 24 h window
-  if (!inReplyHours()) return; // never message after work hours
+  if (!(await withinWorkHours())) return; // never message after work hours
 
   const lang = worker.language;
   const lesson = localizeLesson(await requireLesson(briefing.lessonId), lang);

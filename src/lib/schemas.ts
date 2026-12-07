@@ -74,7 +74,19 @@ export const mistakeQuerySchema = z.object({
 
 export const closingCheckSchema = z.object({ date: dateStr.optional(), allGood: z.boolean() });
 
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
+
+// Briefings stay a morning message (AGENTS.md WhatsApp rules).
+export const stallTimesSchema = z
+  .object({
+    open: hhmm,
+    close: hhmm,
+    briefingTime: hhmm.refine((t) => t >= "05:00" && t <= "11:00", "Pick a time from 05:00 to 11:00"),
+  })
+  .refine((t) => t.open < t.close, { message: "Closing must be after opening", path: ["close"] });
+
 export const profileSchema = z.object({
+  briefingTime: hhmm.optional(),
   name: z.object({ en: z.string(), zh: z.string() }),
   tagline: z.object({ zh: z.string(), en: z.string() }),
   location: z.string(),

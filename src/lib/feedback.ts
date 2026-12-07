@@ -9,6 +9,7 @@ import { requireWorker } from "./workers";
 import { draftFeedback } from "@/lib/ai/draftFeedback";
 import { translateSteps } from "@/lib/ai/translateSteps";
 import { freeformWindowOpen, inBriefingWindow, isLive, sendText } from "./whatsapp";
+import { getTimes } from "./stall";
 import type { FeedbackDraft } from "@/types";
 
 // A draft only. Nothing is sent until the owner approves (AGENTS.md).
@@ -52,7 +53,8 @@ export async function approveFeedback(
     [textTranslated] = await translateSteps([text], worker.language, await getStallFile());
   }
   const briefings = await store.getAll("briefings");
-  const canSend = isLive() && worker.optedIn && inBriefingWindow() && freeformWindowOpen(briefings, worker.id);
+  const { briefingTime } = await getTimes();
+  const canSend = isLive() && worker.optedIn && inBriefingWindow(new Date(), briefingTime) && freeformWindowOpen(briefings, worker.id);
 
   let waLink: string | undefined;
   if (canSend) await sendText(worker.phone, textTranslated);

@@ -1,9 +1,10 @@
 import { today } from "./dates";
 import { generateBriefings } from "./briefings";
 import * as store from "./store";
+import { getTimes } from "./stall";
 import { briefingLink } from "./urls";
 import {
-  FALLBACK, inboundWindowOpen, inBriefingWindow, isLive, sendButtons, sendTemplateOrFallback, TEMPLATES,
+  briefingWindow, FALLBACK, inboundWindowOpen, inBriefingWindow, isLive, sendButtons, sendTemplateOrFallback, TEMPLATES,
 } from "./whatsapp";
 
 export interface SendResult {
@@ -14,12 +15,13 @@ export interface SendResult {
 }
 
 
-// 6:45 MYT: generate briefings, then send the briefing template to each worker.
+// At the briefing time: generate briefings, then send the briefing template to each worker.
 // If the template is rejected (e.g. not approved yet), workers who messaged us in the last 24 h get FALLBACK text.
 export async function runMorning(): Promise<SendResult[]> {
   const briefings = await generateBriefings(today());
   // Only enforced for real sends: in mock mode nothing leaves the server, so demos can trigger it anytime.
-  const blocked = isLive() && !inBriefingWindow();
+  const { briefingTime } = await getTimes();
+  const blocked = isLive() && !inBriefingWindow(new Date(), briefingTime);
   const results: SendResult[] = [];
   for (const b of briefings) {
     const worker = await store.getById("workers", b.workerId);
@@ -28,7 +30,7 @@ export async function runMorning(): Promise<SendResult[]> {
     } else if (b.sentAt) {
       results.push({ workerId: worker.id, sent: false, reason: "already sent" });
     } else if (blocked) {
-      results.push({ workerId: worker.id, sent: false, reason: "outside the briefing window (6:30-7:30 MYT)" });
+      results.push({ workerId: worker.id, sent: false, reason: `outside the briefing window (${briefingWindow(briefingTime).label} MYT)` });
     } else {
       try {
         const link = briefingLink(b.token);

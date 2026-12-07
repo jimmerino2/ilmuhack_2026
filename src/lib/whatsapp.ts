@@ -20,22 +20,28 @@ export const TEMPLATE_LANG = () => process.env.WA_TEMPLATE_LANG || "en";
 
 // ---- timing rules (AGENTS.md WhatsApp rules) ----
 const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
-const BRIEFING_WINDOW = { from: "06:30", to: "07:30" }; // proactive sends (cron templates, feedback)
-const STALL_CLOSE = "15:00"; // replies to a worker's own tap are fine until the stall closes
+// Proactive sends (cron templates, feedback) go from 15 minutes before the briefing time to 45 after.
+export function briefingWindow(briefingTime = "06:45"): { from: number; to: number; label: string } {
+  const at = toMin(briefingTime);
+  const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+  return { from: at - 15, to: at + 45, label: `${hm(at - 15)}-${hm(at + 45)}` };
+}
 
 // Demo switch: skip the briefing-window and work-hours checks, even with real WhatsApp keys.
 // Every send logs a warning while it is on (see post()), so it can't be left on unnoticed.
 export const demoIgnoreWindow = (): boolean => ["true", "1"].includes((process.env.DEMO_IGNORE_WINDOW ?? "").trim().toLowerCase());
 
-export function inBriefingWindow(now = new Date()): boolean {
+export function inBriefingWindow(now = new Date(), briefingTime?: string): boolean {
   if (demoIgnoreWindow()) return true;
   const m = toMin(nowHM(now));
-  return m >= toMin(BRIEFING_WINDOW.from) && m <= toMin(BRIEFING_WINDOW.to);
+  const { from, to } = briefingWindow(briefingTime);
+  return m >= from && m <= to;
 }
-export function inReplyHours(now = new Date()): boolean {
+// Replies to a worker's own tap are fine until the stall closes.
+export function inReplyHours(now = new Date(), briefingTime?: string, close = "15:00"): boolean {
   if (demoIgnoreWindow()) return true;
   const m = toMin(nowHM(now));
-  return m >= toMin(BRIEFING_WINDOW.from) && m <= toMin(STALL_CLOSE);
+  return m >= briefingWindow(briefingTime).from && m <= toMin(close);
 }
 
 // Free-form messages are allowed only within 24 h after the worker tapped START.
