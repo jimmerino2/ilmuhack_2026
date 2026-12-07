@@ -13,6 +13,7 @@ import {
   sendAudio, sendButtons, sendImage, sendText,
 } from "./whatsapp";
 import { transcribe } from "@/lib/ai/transcribe";
+import { isOptInReply, joinConfirmedText } from "./waText";
 import type { Worker } from "@/types";
 
 // ---- payload shape (only the parts we use; Meta sends a lot more) ----
@@ -60,7 +61,8 @@ async function handleMessage(msg: Message): Promise<void> {
   if (process.env.OWNER_PHONE && from === process.env.OWNER_PHONE) return handleOwner(from, msg);
   const worker = (await store.find("workers", (w) => w.phone === from))[0];
   if (!worker) return; // unknown number: ignore
-  return handleWorker(worker, actionOf(msg).toUpperCase());
+  const raw = actionOf(msg);
+  return handleWorker(worker, isOptInReply(raw) ? "YES" : raw.toUpperCase());
 }
 
 // ---- workers ----
@@ -68,7 +70,9 @@ async function handleWorker(worker: Worker, action: string): Promise<void> {
   if (!worker.active) return;
   if (action === "YES") {
     await store.update("workers", worker.id, { optedIn: true });
-    return; // no free-form reply: the 24 h window only opens after START
+    // Any inbound message opens WhatsApp's 24 h window, so a free-form reply is allowed here.
+    await sendText(worker.phone, joinConfirmedText(worker.language));
+    return;
   }
   if (!worker.optedIn) return; // never message anyone who hasn't opted in
   if (action === "START") return sendBriefingPack(worker);

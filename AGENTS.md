@@ -80,7 +80,7 @@ Output JSON.
 ## WhatsApp rules
 - Only message workers with `optedIn: true`.
 - Send only in the briefing window (about 6:30–7:30 am MYT), never after work hours or on off days. The owner gets only the 3 pm closing check.
-- Free-form messages only inside the 24-hour window that opens after the worker taps START. Outside it, only approved templates (`daily_briefing_ready`, `join_invite`).
+- Free-form messages only inside the 24-hour window that opens when the worker messages us (YES, START). The reply to YES is the only free-form message before START. Outside it, only approved templates (`daily_briefing_ready`, `join_invite`).
 - Always include the `/b/<token>` web link as a fallback.
 
 ## Git

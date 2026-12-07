@@ -234,7 +234,7 @@ Generates TTS on demand from the step's translation. Add `&v=<lesson updatedAt>`
 Both cron routes accept GET as well as POST, because Vercel cron calls them with GET. Both need `Authorization: Bearer <CRON_SECRET>`.
 
 What the webhook handles:
-- Worker replies **YES** → `optedIn = true`
+- Worker replies **YES** (or **YA**, any case) → `optedIn = true`, then a free-form reply in the worker's language: "You're in! Your briefing arrives every morning around 6:45 am." Any inbound message opens WhatsApp's 24-hour window, so this reply is allowed. It is sent whatever the time of day, because it answers the worker's own message
 - Worker taps **START** → sets `startedAt`, then sends (within the 24-hour window) the hygiene list, each lesson step as text + image, one audio message, and buttons [Understand ✓] [Don't understand ?]. Always include the `/b/<token>` link as a fallback.
 - Worker taps Understand or Don't understand → same logic as `POST /api/b/:token/understood`, then replies with the streak message
 - **Owner** sends a voice note or text → `mistakes/parse` → reply "Log: Ali, wrong customer?" with buttons [Confirm] [Cancel]
