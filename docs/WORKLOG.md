@@ -254,3 +254,12 @@ numbered cup.") and step 1 lost "every" from the instruction. The meaning still 
 
 Latency this run: buildLesson 1.73 s (2,013 in / 222 out tokens), translateSteps 1.79 s avg over 3 calls
 (6,057 / 663), parseMistake 1.08 s (2,178 / 56). TTS was skipped for all four languages (no provider, browser speech).
+- **FRONTEND_GUIDE updated** for browser speech. It has the ▶ logic (`audioUrl` → `<audio>`; `null` →
+  `speechSynthesis` with a voice matching `speak.lang`, exact tag first, then same language; no voice →
+  hide), a short TS snippet, and a note that owner voice input is the phone keyboard's mic, so no STT.
+  Examples were re-captured in mock mode (`LLM_API_KEY` blanked for the capture, so no paid calls).
+- **Gap found (not fixed): the seeded starter lessons have only en + ms translations.** The demo workers
+  read bn (Ali) and ne (Ram), so their starter briefings show and speak English. Starters are seeded as
+  already published and never go through `publish`, which is the only place translation runs. Fix options:
+  (a) the owner re-publishes each starter (one LLM call per language per lesson), or (b) translate starters
+  once when they're seeded. Needs your call.

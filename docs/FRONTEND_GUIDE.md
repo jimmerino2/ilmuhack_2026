@@ -20,6 +20,12 @@ and the spec disagree, the spec wins.
   `AI_ERROR`; offer "Try again".
 - **Mock mode badge:** `GET /api/health` → `data.mock.llm` / `data.mock.whatsapp`. When true, AI output is
   canned and WhatsApp sends nothing, so show the returned `wa.me` links as the way to send.
+- **Voice, both directions, is done by the phone. There is no paid speech service.**
+  - **Owner input** (lesson instruction, mistake note, feedback edits): use a plain `<textarea>`. The
+    phone keyboard's mic button (Gboard, iOS dictation) turns speech into text, so no recording or upload
+    is needed. Don't build an audio upload: without an STT key the server returns a canned mock transcript.
+  - **Worker output** (reading the lesson aloud): the browser's `speechSynthesis`, driven by the `speak`
+    field on every title and step. See §7.
 
 ```json
 GET /api/health
@@ -308,7 +314,7 @@ generate starter lessons → go to **Lesson review**.
          "Opening time: 7:30 or 7:45 am? When do staff arrive to prep?",
          "… 5 more"
        ],
-       "approvedAt": "2026-12-07T06:15:48.149Z"
+       "approvedAt": "2026-12-07T09:54:28.757Z"
      }
    }
    ```
@@ -320,7 +326,7 @@ generate starter lessons → go to **Lesson review**.
      "ok": true,
      "data": [
        {
-         "id": "l_1qxC8mxu-m",
+         "id": "l_6cs_g4xBZG",
          "title": "Hygiene kit",
          "titleTranslations": {},
          "category": "hygiene",
@@ -341,11 +347,11 @@ generate starter lessons → go to **Lesson review**.
            "When must staff put on the full hygiene kit (on arrival, before prep, before serving)?",
            "… 1 more"
          ],
-         "createdAt": "2026-12-07T06:15:48.160Z",
-         "updatedAt": "2026-12-07T06:15:48.160Z"
+         "createdAt": "2026-12-07T09:54:28.769Z",
+         "updatedAt": "2026-12-07T09:54:28.769Z"
        },
        {
-         "id": "l_Ev-Btt4h4f",
+         "id": "l_xaWyndJOnz",
          "title": "Blue cup + clip serving",
          "titleTranslations": {},
          "category": "serving",
@@ -366,8 +372,8 @@ generate starter lessons → go to **Lesson review**.
            "Where do the numbered cups go (customer table or counter)?",
            "… 2 more"
          ],
-         "createdAt": "2026-12-07T06:15:48.160Z",
-         "updatedAt": "2026-12-07T06:15:48.160Z"
+         "createdAt": "2026-12-07T09:54:28.769Z",
+         "updatedAt": "2026-12-07T09:54:28.769Z"
        }
      ]
    }
@@ -384,7 +390,7 @@ Order: list drafts → open one → edit or answer questions → publish.
      "ok": true,
      "data": [
        {
-         "id": "l_1qxC8mxu-m",
+         "id": "l_6cs_g4xBZG",
          "title": "Hygiene kit",
          "titleTranslations": {},
          "category": "hygiene",
@@ -405,11 +411,11 @@ Order: list drafts → open one → edit or answer questions → publish.
            "When must staff put on the full hygiene kit (on arrival, before prep, before serving)?",
            "… 1 more"
          ],
-         "createdAt": "2026-12-07T06:15:48.160Z",
-         "updatedAt": "2026-12-07T06:15:48.160Z"
+         "createdAt": "2026-12-07T09:54:28.769Z",
+         "updatedAt": "2026-12-07T09:54:28.769Z"
        },
        {
-         "id": "l_Ev-Btt4h4f",
+         "id": "l_xaWyndJOnz",
          "title": "Blue cup + clip serving",
          "titleTranslations": {},
          "category": "serving",
@@ -430,22 +436,22 @@ Order: list drafts → open one → edit or answer questions → publish.
            "Where do the numbered cups go (customer table or counter)?",
            "… 2 more"
          ],
-         "createdAt": "2026-12-07T06:15:48.160Z",
-         "updatedAt": "2026-12-07T06:15:48.160Z"
+         "createdAt": "2026-12-07T09:54:28.769Z",
+         "updatedAt": "2026-12-07T09:54:28.769Z"
        },
        "… 1 more"
      ]
    }
    ```
-2. New lesson from the owner: `POST /api/lessons/generate` `{ text, category?, mistakeTypeId? }`, or
-   multipart with `audio` (webm/ogg/m4a/mp3, ≤ 10 MB) plus the same optional fields. Always returns a
-   **draft**. Show `questionsForOwner` prominently: these are facts the AI refused to guess, plus any
+2. New lesson from the owner: `POST /api/lessons/generate` `{ text, category?, mistakeTypeId? }`. The
+   owner speaks into the keyboard mic, so `text` is all you need (the multipart `audio` variant needs an STT
+   key and is mock without one). Always returns a **draft**. Show `questionsForOwner` prominently: these are facts the AI refused to guess, plus any
    "Check step N…" grounding flags.
    ```json
    {
      "ok": true,
      "data": {
-       "id": "l_aA5_Wrw_1P",
+       "id": "l_h98lujVOUS",
        "title": "Wipe the table after each",
        "titleTranslations": {},
        "category": "cleaning",
@@ -464,12 +470,13 @@ Order: list drafts → open one → edit or answer questions → publish.
        "questionsForOwner": [
          "(Mock mode, no AI key) Please check the steps and add any missing time, temperature, amount or price."
        ],
-       "createdAt": "2026-12-07T06:15:48.169Z",
-       "updatedAt": "2026-12-07T06:15:48.169Z"
+       "createdAt": "2026-12-07T09:54:28.779Z",
+       "updatedAt": "2026-12-07T09:54:28.779Z"
      }
    }
    ```
-3. `GET /api/lessons/:id?lang=bn` shows the lesson as a worker sees it (title and steps in that language).
+3. `GET /api/lessons/:id?lang=bn` shows the lesson as a worker sees it (title and steps in that language),
+   with `speak` on the title and every step, so the owner can hear it too (same player as §7).
    ```json
    {
      "ok": true,
@@ -494,6 +501,10 @@ Order: list drafts → open one → edit or answer questions → publish.
            "translations": {
              "en": "滑雞 Sliced Chicken: smooth sliced chicken.",
              "ms": "滑雞 Sliced Chicken: ayam hirisan yang licin."
+           },
+           "speak": {
+             "text": "滑雞 Sliced Chicken: smooth sliced chicken.",
+             "lang": "en-US"
            }
          },
          "… 7 more"
@@ -501,7 +512,11 @@ Order: list drafts → open one → edit or answer questions → publish.
        "questionsForOwner": [
          "How can staff tell 滑雞 from 雞絲 on the plate (what does each look like)?"
        ],
-       "createdAt": "2026-12-03T00:00:00+08:00"
+       "createdAt": "2026-12-03T00:00:00+08:00",
+       "speak": {
+         "text": "Look-alike dishes",
+         "lang": "en-US"
+       }
      }
    }
    ```
@@ -511,7 +526,7 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "l_aA5_Wrw_1P",
+       "id": "l_h98lujVOUS",
        "title": "Table and cup after each customer",
        "titleTranslations": {},
        "category": "cleaning",
@@ -530,8 +545,8 @@ Order: list drafts → open one → edit or answer questions → publish.
        "questionsForOwner": [
          "(Mock mode, no AI key) Please check the steps and add any missing time, temperature, amount or price."
        ],
-       "createdAt": "2026-12-07T06:15:48.169Z",
-       "updatedAt": "2026-12-07T06:15:48.213Z"
+       "createdAt": "2026-12-07T09:54:28.779Z",
+       "updatedAt": "2026-12-07T09:54:28.823Z"
      }
    }
    ```
@@ -542,7 +557,7 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "l_aA5_Wrw_1P",
+       "id": "l_h98lujVOUS",
        "title": "Table and cup after each customer",
        "titleTranslations": {},
        "category": "cleaning",
@@ -561,8 +576,8 @@ Order: list drafts → open one → edit or answer questions → publish.
        "questionsForOwner": [
          "(Mock mode, no AI key) Please check the steps and add any missing time, temperature, amount or price."
        ],
-       "createdAt": "2026-12-07T06:15:48.169Z",
-       "updatedAt": "2026-12-07T06:15:48.221Z"
+       "createdAt": "2026-12-07T09:54:28.779Z",
+       "updatedAt": "2026-12-07T09:54:28.833Z"
      }
    }
    ```
@@ -572,7 +587,7 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "l_aA5_Wrw_1P",
+       "id": "l_h98lujVOUS",
        "title": "Table and cup after each customer",
        "titleTranslations": {
          "en": "Table and cup after each customer",
@@ -599,8 +614,8 @@ Order: list drafts → open one → edit or answer questions → publish.
        "questionsForOwner": [
          "(Mock mode, no AI key) Please check the steps and add any missing time, temperature, amount or price."
        ],
-       "createdAt": "2026-12-07T06:15:48.169Z",
-       "updatedAt": "2026-12-07T06:15:48.229Z"
+       "createdAt": "2026-12-07T09:54:28.779Z",
+       "updatedAt": "2026-12-07T09:54:28.842Z"
      }
    }
    ```
@@ -624,7 +639,7 @@ Order: list drafts → open one → edit or answer questions → publish.
          "streak": 0,
          "todayBriefing": {
            "id": "w_ali:2026-12-07",
-           "token": "TEGdDST3u-C8qrv1XOfRnHov",
+           "token": "tqcuts0mEGNtaeX57vdd0EDy",
            "lessonId": "l_hygiene_kit",
            "status": "completed"
          }
@@ -640,7 +655,7 @@ Order: list drafts → open one → edit or answer questions → publish.
          "streak": 0,
          "todayBriefing": {
            "id": "w_ram:2026-12-07",
-           "token": "YRSNXExM0A6xuHSpXwmmnghl",
+           "token": "aB1t-TsqXzb6TfAUbGuzF3iu",
            "lessonId": "l_hygiene_kit",
            "status": "not_sent"
          }
@@ -656,14 +671,14 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "w_EbhqQSE9",
+       "id": "w_iGTQlJEU",
        "name": "Kyaw",
        "phone": "60100000003",
        "language": "my",
        "startDate": "2026-12-07",
        "optedIn": false,
        "active": true,
-       "createdAt": "2026-12-07T06:15:48.240Z"
+       "createdAt": "2026-12-07T09:54:28.851Z"
      }
    }
    ```
@@ -686,14 +701,14 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "w_EbhqQSE9",
+       "id": "w_iGTQlJEU",
        "name": "Kyaw",
        "phone": "60100000003",
        "language": "my",
        "startDate": "2026-12-07",
        "optedIn": true,
        "active": true,
-       "createdAt": "2026-12-07T06:15:48.240Z"
+       "createdAt": "2026-12-07T09:54:28.851Z"
      }
    }
    ```
@@ -751,30 +766,30 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
      "ok": true,
      "data": [
        {
-         "id": "w_EbhqQSE9:2026-12-07",
-         "token": "KiSN4kNKZru9oErFELSETDjB",
-         "workerId": "w_EbhqQSE9",
-         "date": "2026-12-07",
-         "lessonId": "l_hygiene_kit",
-         "reason": "starter",
-         "createdAt": "2026-12-07T06:15:48.288Z",
-         "workerName": "Kyaw",
-         "link": "http://localhost:3000/b/KiSN4kNKZru9oErFELSETDjB",
-         "waShareLink": "https://wa.me/60100000003?text=%E1%80%99%E1%80%84%E1%80%BA%E1%80%B9%E1%80%82%E1%80%9C%E1%80%AC%E1%80%94%E1%80%B6%E1%80%9…",
-         "lessonTitle": "Hygiene kit",
-         "status": "not_sent"
-       },
-       {
          "id": "w_ali:2026-12-07",
-         "token": "TEGdDST3u-C8qrv1XOfRnHov",
+         "token": "tqcuts0mEGNtaeX57vdd0EDy",
          "workerId": "w_ali",
          "date": "2026-12-07",
          "lessonId": "l_hygiene_kit",
          "reason": "starter",
-         "createdAt": "2026-12-07T06:15:48.288Z",
+         "createdAt": "2026-12-07T09:54:28.896Z",
          "workerName": "Ali",
-         "link": "http://localhost:3000/b/TEGdDST3u-C8qrv1XOfRnHov",
+         "link": "http://localhost:3000/b/tqcuts0mEGNtaeX57vdd0EDy",
          "waShareLink": "https://wa.me/60100000001?text=%E0%A6%B6%E0%A7%81%E0%A6%AD%20%E0%A6%B8%E0%A6%95%E0%A6%BE%E0%A6%B2%20Ali!%20%E2%98%80%EF%…",
+         "lessonTitle": "Hygiene kit",
+         "status": "not_sent"
+       },
+       {
+         "id": "w_iGTQlJEU:2026-12-07",
+         "token": "5v8t5Rv4D7qAG63x3pkbVOyI",
+         "workerId": "w_iGTQlJEU",
+         "date": "2026-12-07",
+         "lessonId": "l_hygiene_kit",
+         "reason": "starter",
+         "createdAt": "2026-12-07T09:54:28.896Z",
+         "workerName": "Kyaw",
+         "link": "http://localhost:3000/b/5v8t5Rv4D7qAG63x3pkbVOyI",
+         "waShareLink": "https://wa.me/60100000003?text=%E1%80%99%E1%80%84%E1%80%BA%E1%80%B9%E1%80%82%E1%80%9C%E1%80%AC%E1%80%94%E1%80%B6%E1%80%9…",
          "lessonTitle": "Hygiene kit",
          "status": "not_sent"
        },
@@ -789,21 +804,21 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
      "data": [
        {
          "id": "w_ali:2026-12-07",
-         "token": "TEGdDST3u-C8qrv1XOfRnHov",
+         "token": "tqcuts0mEGNtaeX57vdd0EDy",
          "workerId": "w_ali",
          "date": "2026-12-07",
          "lessonId": "l_hygiene_kit",
          "reason": "starter",
-         "createdAt": "2026-12-07T06:15:48.288Z"
+         "createdAt": "2026-12-07T09:54:28.896Z"
        },
        {
          "id": "w_ram:2026-12-07",
-         "token": "YRSNXExM0A6xuHSpXwmmnghl",
+         "token": "aB1t-TsqXzb6TfAUbGuzF3iu",
          "workerId": "w_ram",
          "date": "2026-12-07",
          "lessonId": "l_hygiene_kit",
          "reason": "starter",
-         "createdAt": "2026-12-07T06:15:48.288Z"
+         "createdAt": "2026-12-07T09:54:28.896Z"
        },
        "… 1 more"
      ]
@@ -819,15 +834,15 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
        "mock": true,
        "reason": "mock mode: WhatsApp keys not set",
        "waShareLink": "https://wa.me/60100000001?text=%E0%A6%B6%E0%A7%81%E0%A6%AD%20%E0%A6%B8%E0%A6%95%E0%A6%BE%E0%A6%B2%20Ali!%20%E2%98%80%EF%…",
-       "link": "http://localhost:3000/b/TEGdDST3u-C8qrv1XOfRnHov",
+       "link": "http://localhost:3000/b/tqcuts0mEGNtaeX57vdd0EDy",
        "briefing": {
          "id": "w_ali:2026-12-07",
-         "token": "TEGdDST3u-C8qrv1XOfRnHov",
+         "token": "tqcuts0mEGNtaeX57vdd0EDy",
          "workerId": "w_ali",
          "date": "2026-12-07",
          "lessonId": "l_hygiene_kit",
          "reason": "starter",
-         "createdAt": "2026-12-07T06:15:48.288Z",
+         "createdAt": "2026-12-07T09:54:28.896Z",
          "status": "not_sent"
        }
      }
@@ -839,11 +854,11 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "p_gWSLNfcS",
+       "id": "p_5M3zecgl",
        "lessonId": "l_lookalike",
        "dateFrom": "2026-12-08",
        "dateTo": "2026-12-09",
-       "createdAt": "2026-12-07T06:15:48.446Z"
+       "createdAt": "2026-12-07T09:54:29.064Z"
      }
    }
    ```
@@ -856,30 +871,30 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "m_H92RNQ6d",
+       "id": "m_G4fkDcj4",
        "workerId": "w_ram",
        "mistakeTypeId": "wrong_dish",
        "note": "Gave 雞絲 instead of 滑雞",
        "source": "app",
-       "loggedAt": "2026-12-07T06:15:48.389Z",
+       "loggedAt": "2026-12-07T09:54:29.002Z",
        "date": "2026-12-07",
        "confirmed": true
      }
    }
    ```
-2. Free text or voice: `POST /api/mistakes/parse` `{ text }` (or multipart `audio`) → an **unconfirmed**
-   draft. Show "Log: Ali, wrong customer?" with Confirm and Cancel. A 422 `AI_ERROR` means it couldn't
+2. Free text (typed, or dictated with the keyboard mic): `POST /api/mistakes/parse` `{ text }` → an
+   **unconfirmed** draft. It understands English, Malay and Chinese, e.g. "Ali bagi cup 12 punya nasi kat meja salah". Show "Log: Ali, wrong customer?" with Confirm and Cancel. A 422 `AI_ERROR` means it couldn't
    tell the worker or the type; fall back to the buttons.
    ```json
    {
      "ok": true,
      "data": {
-       "id": "m_Xl70xwKt",
+       "id": "m_oqlmGCRf",
        "workerId": "w_ali",
        "mistakeTypeId": "wrong_customer",
        "note": "Ali bagi cup 12 punya nasi kat meja salah",
        "source": "app",
-       "loggedAt": "2026-12-07T06:15:48.397Z",
+       "loggedAt": "2026-12-07T09:54:29.011Z",
        "date": "2026-12-07",
        "confirmed": false
      }
@@ -890,12 +905,12 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "m_Xl70xwKt",
+       "id": "m_oqlmGCRf",
        "workerId": "w_ali",
        "mistakeTypeId": "wrong_customer",
        "note": "Ali bagi cup 12 punya nasi kat meja salah",
        "source": "app",
-       "loggedAt": "2026-12-07T06:15:48.397Z",
+       "loggedAt": "2026-12-07T09:54:29.011Z",
        "date": "2026-12-07",
        "confirmed": true
      }
@@ -907,22 +922,22 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
      "ok": true,
      "data": [
        {
-         "id": "m_Xl70xwKt",
+         "id": "m_oqlmGCRf",
          "workerId": "w_ali",
          "mistakeTypeId": "wrong_customer",
          "note": "Ali bagi cup 12 punya nasi kat meja salah",
          "source": "app",
-         "loggedAt": "2026-12-07T06:15:48.397Z",
+         "loggedAt": "2026-12-07T09:54:29.011Z",
          "date": "2026-12-07",
          "confirmed": true
        },
        {
-         "id": "m_H92RNQ6d",
+         "id": "m_G4fkDcj4",
          "workerId": "w_ram",
          "mistakeTypeId": "wrong_dish",
          "note": "Gave 雞絲 instead of 滑雞",
          "source": "app",
-         "loggedAt": "2026-12-07T06:15:48.389Z",
+         "loggedAt": "2026-12-07T09:54:29.002Z",
          "date": "2026-12-07",
          "confirmed": true
        }
@@ -937,7 +952,7 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
      "data": {
        "date": "2026-12-07",
        "allGood": false,
-       "at": "2026-12-07T06:15:48.438Z"
+       "at": "2026-12-07T09:54:29.055Z"
      }
    }
    ```
@@ -950,12 +965,12 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "f_A9mNCZvd",
+       "id": "f_czutJeFB",
        "workerId": "w_ram",
        "textSrc": "Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
        "textTranslated": "[ne] Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
        "status": "pending",
-       "createdAt": "2026-12-07T06:15:48.473Z"
+       "createdAt": "2026-12-07T09:54:29.094Z"
      }
    }
    ```
@@ -965,12 +980,12 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
      "ok": true,
      "data": [
        {
-         "id": "f_A9mNCZvd",
+         "id": "f_czutJeFB",
          "workerId": "w_ram",
          "textSrc": "Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
          "textTranslated": "[ne] Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
          "status": "pending",
-         "createdAt": "2026-12-07T06:15:48.473Z",
+         "createdAt": "2026-12-07T09:54:29.094Z",
          "workerName": "Ram"
        }
      ]
@@ -983,12 +998,12 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "f_A9mNCZvd",
+       "id": "f_czutJeFB",
        "workerId": "w_ram",
        "textSrc": "Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
        "textTranslated": "[ne] Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
        "status": "sent",
-       "createdAt": "2026-12-07T06:15:48.473Z",
+       "createdAt": "2026-12-07T09:54:29.094Z",
        "waLink": "https://wa.me/60100000002?text=%5Bne%5D%20Thank%20you%20for%20your%20hard%20work%2C%20Ram.%20Tip%3A%20take%20extra%20car…"
      }
    }
@@ -1000,8 +1015,12 @@ No owner token. Everything is already in the worker's language. Order: load → 
 read and listen to steps → Understand / Don't understand.
 
 1. `GET /api/b/:token`: render this. A 404 `NOT_FOUND` means the link is wrong or old.
-   `steps[].audioUrl` is a relative URL for an `<audio>` element, or `null` when no voice exists for the
-   language (hide the play button). `status.completedAt` set means it's already done today.
+   `status.completedAt` set means it's already done today. Each step (and the lesson title) has:
+   - `audioUrl`: a real TTS clip for an `<audio>` element, **or `null`** (always `null` today: there is no TTS key).
+   - `speak: { text, lang }`: the same text with a BCP-47 tag (`bn-BD`, `ne-NP`, `ms-MY`, `zh-CN`, `my-MM`,
+     `id-ID`, `en-US`). Where a translation is missing, the text is English and `lang` is `en-US`.
+     The example below shows exactly that: Ali reads Bengali, but the seeded starter lessons only carry
+     English and Malay translations, so he gets English text spoken with an English voice.
    ```json
    {
      "ok": true,
@@ -1023,13 +1042,21 @@ read and listen to steps → Understand / Don't understand.
        "lesson": {
          "id": "l_hygiene_kit",
          "title": "Hygiene kit",
+         "speak": {
+           "text": "Hygiene kit",
+           "lang": "en-US"
+         },
          "steps": [
            {
              "stepNo": 1,
              "text": "Wear your mask.",
              "icon": "😷",
              "imageUrl": null,
-             "audioUrl": "/api/audio?lesson=l_hygiene_kit&step=1&lang=bn&v=2026-12-03T00%3A00%3A00%2B08%3A00"
+             "audioUrl": null,
+             "speak": {
+               "text": "Wear your mask.",
+               "lang": "en-US"
+             }
            },
            "… 6 more"
          ]
@@ -1049,13 +1076,13 @@ read and listen to steps → Understand / Don't understand.
      "ok": true,
      "data": {
        "id": "w_ali:2026-12-07",
-       "token": "TEGdDST3u-C8qrv1XOfRnHov",
+       "token": "tqcuts0mEGNtaeX57vdd0EDy",
        "workerId": "w_ali",
        "date": "2026-12-07",
        "lessonId": "l_hygiene_kit",
        "reason": "starter",
-       "createdAt": "2026-12-07T06:15:48.288Z",
-       "startedAt": "2026-12-07T06:15:48.358Z"
+       "createdAt": "2026-12-07T09:54:28.896Z",
+       "startedAt": "2026-12-07T09:54:28.969Z"
      }
    }
    ```
@@ -1066,13 +1093,13 @@ read and listen to steps → Understand / Don't understand.
      "ok": true,
      "data": {
        "id": "w_ali:2026-12-07",
-       "token": "TEGdDST3u-C8qrv1XOfRnHov",
+       "token": "tqcuts0mEGNtaeX57vdd0EDy",
        "workerId": "w_ali",
        "date": "2026-12-07",
        "lessonId": "l_hygiene_kit",
        "reason": "starter",
-       "createdAt": "2026-12-07T06:15:48.288Z",
-       "startedAt": "2026-12-07T06:15:48.358Z",
+       "createdAt": "2026-12-07T09:54:28.896Z",
+       "startedAt": "2026-12-07T09:54:28.969Z",
        "hygiene": {
          "mask": true,
          "gloves": true
@@ -1080,12 +1107,35 @@ read and listen to steps → Understand / Don't understand.
      }
    }
    ```
-4. Audio: `GET <audioUrl>` returns `audio/mpeg`. In mock mode it's a short silent clip. With real TTS
-   it's cached for a year (the URL changes when the lesson is edited).
+4. **The ▶ button.** If `audioUrl` is set, play it with `<audio>`. If it is `null`, speak `speak.text` with
+   `window.speechSynthesis`. Pick a voice whose `lang` matches `speak.lang`: first the exact tag (`bn-BD`),
+   then the same language (`bn-IN`). **If no voice exists, hide the button**; many phones have no Burmese
+   or Nepali voice. Voices load asynchronously (Chrome returns `[]` until `voiceschanged` fires), so decide
+   visibility after that event.
+   ```ts
+   const norm = (t: string) => t.replace("_", "-").toLowerCase();
+   export function findVoice(lang: string): SpeechSynthesisVoice | undefined {
+     const voices = window.speechSynthesis?.getVoices() ?? [];
+     return voices.find((v) => norm(v.lang) === norm(lang))
+       ?? voices.find((v) => norm(v.lang).startsWith(norm(lang).split("-")[0] + "-"));
+   }
+   export function speak(s: { text: string; lang: string }): boolean {
+     const voice = findVoice(s.lang);
+     if (!voice) return false; // caller hides ▶
+     const u = Object.assign(new SpeechSynthesisUtterance(s.text), { voice, lang: voice.lang, rate: 0.9 });
+     speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+   }
+   // On mount: speechSynthesis.onvoiceschanged = () => setCanSpeak(!!findVoice(step.speak.lang));
    ```
-HTTP/1.1 200 OK
-cache-control: public, max-age=60
-content-type: audio/mpeg
+   `GET <audioUrl>` without a TTS key would return:
+   ```json
+   {
+     "ok": false,
+     "error": {
+       "code": "NO_TTS_PROVIDER",
+       "message": "No TTS provider is configured; use browser speech (speak) instead"
+     }
+   }
    ```
 5. `POST /api/b/:token/understood` `{ understood: true | false }` → show `message` (already translated)
    and the streak. `false` repeats the lesson tomorrow.
