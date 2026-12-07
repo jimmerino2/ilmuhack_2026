@@ -1063,6 +1063,8 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    }
    ```
 
+4. Discard a draft: `DELETE /api/feedback/:id` → `{ deleted: true }`.
+
 ## 7. Worker briefing page (`/b/<token>`)
 
 No owner token. Everything is already in the worker's language. Order: load → start → tick hygiene →

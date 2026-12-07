@@ -29,13 +29,44 @@ export function pickLesson(worker: Worker, ctx: SchedulerContext): LessonPick | 
   const history = ctx.briefings
     .filter((b) => b.workerId === worker.id && b.date < ctx.today)
     .sort((a, b) => b.date.localeCompare(a.date));
-  const last = history[0];
+  const lastSeen = new Map<string, string>();
+  for (const b of history) if (!lastSeen.has(b.lessonId)) lastSeen.set(b.lessonId, b.date);
+  const need = pickByNeed(worker, ctx, published, history, lastSeen);
 
-  // 1. A pin covering today.
-  const pin = ctx.pins
-    .filter((p) => p.dateFrom <= ctx.today && ctx.today <= p.dateTo && isUsable(p.lessonId))
-    .sort((a, b) => b.dateFrom.localeCompare(a.dateFrom))[0];
-  if (pin) return { lessonId: pin.lessonId, reason: "pin" };
+  // 1. Pins covering today. The owner may pin several lessons for one day: a worker whose own
+  // need (rules 2–5) is one of them gets that one; otherwise the pinned lesson they saw longest
+  // ago (never seen first). Ties go to the one fewer workers got today, so picks are shared out,
+  // then to the newest pin.
+  const pinned = [
+    ...new Set(
+      ctx.pins
+        .filter((p) => p.dateFrom <= ctx.today && ctx.today <= p.dateTo && isUsable(p.lessonId))
+        .sort((a, b) => b.dateFrom.localeCompare(a.dateFrom) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
+        .map((p) => p.lessonId),
+    ),
+  ];
+  if (pinned.length) {
+    if (need && pinned.includes(need.lessonId)) return { lessonId: need.lessonId, reason: "pin" };
+    const givenToday = (id: string) =>
+      ctx.briefings.filter((x) => x.date === ctx.today && x.workerId !== worker.id && x.lessonId === id).length;
+    const [first] = [...pinned].sort(
+      (a, b) => (lastSeen.get(a) ?? "").localeCompare(lastSeen.get(b) ?? "") || givenToday(a) - givenToday(b),
+    );
+    return { lessonId: first, reason: "pin" };
+  }
+  return need;
+}
+
+// Rules 2–5: what this worker needs most, ignoring pins.
+function pickByNeed(
+  worker: Worker,
+  ctx: SchedulerContext,
+  published: Map<string, Lesson>,
+  history: Briefing[],
+  lastSeen: Map<string, string>,
+): LessonPick | null {
+  const isUsable = (id: string | undefined): id is string => !!id && published.has(id);
+  const last = history[0];
 
   // 2. A confirmed mistake yesterday, or since their last briefing.
   const since = last?.date ?? addDays(ctx.today, -1);
@@ -62,8 +93,6 @@ export function pickLesson(worker: Worker, ctx: SchedulerContext): LessonPick | 
   }
 
   // 5. Rotation: the published lesson this worker saw longest ago (never seen first).
-  const lastSeen = new Map<string, string>();
-  for (const b of history) if (!lastSeen.has(b.lessonId)) lastSeen.set(b.lessonId, b.date);
   const rotation = [...published.values()].sort((a, b) => {
     const da = lastSeen.get(a.id) ?? "";
     const db = lastSeen.get(b.id) ?? "";

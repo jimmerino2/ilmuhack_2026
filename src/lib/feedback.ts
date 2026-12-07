@@ -24,6 +24,11 @@ export async function createFeedbackDraft(workerId: string): Promise<FeedbackDra
   return store.insert("feedback", { id: `f_${nanoid(8)}`, workerId, textSrc, textTranslated, status: "pending" });
 }
 
+export async function deleteFeedback(id: string): Promise<{ deleted: true }> {
+  if (!(await store.remove("feedback", id))) throw notFound("Feedback");
+  return { deleted: true };
+}
+
 export async function requireFeedback(id: string): Promise<FeedbackDraft> {
   const f = await store.getById("feedback", id);
   if (!f) throw notFound("Feedback");

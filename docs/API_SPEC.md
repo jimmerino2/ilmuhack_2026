@@ -211,7 +211,7 @@ Worker view response (`GET /api/b/:token`), already in the worker's language.
 ```
 
 **Scheduler** (`lib/scheduler.ts`, a pure function that's easy to test). For each active, opted-in worker, pick **one** lesson, checking the rules in this order:
-1. Pin covering today → that lesson
+1. Pin covering today → that lesson. With several pins on one day, a worker whose rule 2–5 lesson is one of them gets that one; otherwise the pinned lesson they saw longest ago (never seen first; ties go to the one fewer workers got that day, then the newest pin). This is how the owner sends different lessons to different workers on one day.
 2. A confirmed mistake yesterday (or since their last briefing) → that mistake type's `lessonId`
 3. Their last briefing marked `understood: false` → the same lesson again
 4. Worker started less than 7 days ago → the next starter lesson they haven't done yet (`starterOrder`)
@@ -257,6 +257,7 @@ Generates TTS on demand from the step's translation. Add `&v=<lesson updatedAt>`
 |---|---|---|---|
 | POST | `/api/feedback/draft` | `{ workerId }` | `FeedbackDraft` (1 encouraging line + 1 gentle tip, from mistakes and streak) |
 | POST | `/api/feedback/:id/approve` | `{ text? }` | sends via WhatsApp, or returns a `wa.me` link → `status: "sent"` |
+| DELETE | `/api/feedback/:id` | – | `{ deleted: true }` (the owner discards a draft) |
 | GET | `/api/feedback` | `?status=pending\|approved\|sent` | `FeedbackDraft[]` + `workerName`, oldest first |
 
 ### 4.10 WhatsApp – P1

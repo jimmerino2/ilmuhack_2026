@@ -37,6 +37,49 @@ describe("pickLesson", () => {
     expect(pickLesson(worker, ctx)).toEqual({ lessonId: "l_a", reason: "pin" });
   });
 
+  it("1. several pins: a worker whose need is pinned gets it", () => {
+    const ctx = {
+      ...base,
+      pins: [
+        { id: "p1", lessonId: "l_a", dateFrom: "2026-12-08", dateTo: "2026-12-08" },
+        { id: "p2", lessonId: "l_cup", dateFrom: "2026-12-08", dateTo: "2026-12-08" },
+      ],
+      mistakes: [mistake()],
+    };
+    expect(pickLesson(worker, ctx)).toEqual({ lessonId: "l_cup", reason: "pin" });
+  });
+
+  it("1. several pins: otherwise the pinned lesson seen longest ago", () => {
+    const ctx = {
+      ...base,
+      lessons: base.lessons.filter((l) => !l.isStarter),
+      pins: [
+        { id: "p1", lessonId: "l_a", dateFrom: "2026-12-08", dateTo: "2026-12-08" },
+        { id: "p2", lessonId: "l_bb", dateFrom: "2026-12-08", dateTo: "2026-12-08" },
+      ],
+      briefings: [
+        briefing({ date: "2026-12-06", lessonId: "l_a" }),
+        briefing({ date: "2026-12-07", lessonId: "l_bb" }),
+        briefing({ date: "2026-12-05", lessonId: "l_ccc" }),
+      ],
+    };
+    expect(pickLesson(worker, ctx)).toEqual({ lessonId: "l_a", reason: "pin" });
+  });
+
+  it("1. several pins: ties are shared out across workers", () => {
+    const ctx = {
+      ...base,
+      lessons: base.lessons.filter((l) => !l.isStarter),
+      pins: [
+        { id: "p1", lessonId: "l_a", dateFrom: "2026-12-08", dateTo: "2026-12-08", createdAt: "2026-12-07T01:00:00Z" },
+        { id: "p2", lessonId: "l_bb", dateFrom: "2026-12-08", dateTo: "2026-12-08", createdAt: "2026-12-07T02:00:00Z" },
+      ],
+      // Another worker already got the newest pin today.
+      briefings: [briefing({ id: "w2:2026-12-08", workerId: "w2", date: "2026-12-08", lessonId: "l_bb" })],
+    };
+    expect(pickLesson(worker, ctx)).toEqual({ lessonId: "l_a", reason: "pin" });
+  });
+
   it("1. ignores pins outside today's range", () => {
     const ctx = { ...base, pins: [{ id: "p", lessonId: "l_a", dateFrom: "2026-12-09", dateTo: "2026-12-10" }] };
     expect(pickLesson(worker, ctx)?.reason).not.toBe("pin");
