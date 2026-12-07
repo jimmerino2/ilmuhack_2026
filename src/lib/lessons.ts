@@ -8,13 +8,14 @@ import { buildLesson } from "@/lib/ai/buildLesson";
 import { translateSteps } from "@/lib/ai/translateSteps";
 import type { Lang, Lesson, LessonCategory } from "@/types";
 
-// Starter lessons live in data/static (read-only) but must be editable and visible
-// to the scheduler, so copy any missing ones into the store. Idempotent.
+// Starter lessons live in data/static (read-only) but must be editable and visible to the
+// scheduler, so they are copied into the store ONCE: only when the lessons collection is
+// empty. After that a deleted starter stays deleted.
 let seeding: Promise<void> | undefined;
 export function seedStarters(): Promise<void> {
   seeding ??= (async () => {
-    const have = new Set((await store.getAll("lessons")).map((l) => l.id));
-    for (const l of starterLessons) if (!have.has(l.id)) await store.insert("lessons", l);
+    if ((await store.getAll("lessons")).length > 0) return;
+    for (const l of starterLessons) await store.insert("lessons", l);
   })().finally(() => {
     seeding = undefined;
   });
@@ -55,6 +56,7 @@ export async function generateLesson(
   opts: { category?: LessonCategory; mistakeTypeId?: string } = {},
 ): Promise<Lesson> {
   checkMistakeType(opts.mistakeTypeId);
+  await seedStarters(); // a first-ever draft must not make the collection non-empty before seeding
   const draft = await buildLesson(text, await getStallFile(), { category: opts.category });
   const now = nowIso();
   return store.insert("lessons", {

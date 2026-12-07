@@ -48,6 +48,8 @@ The driver is picked with `STORE_DRIVER=file|redis`.
 
 > ⚠️ **Vercel's filesystem is read-only** (only `/tmp` is writable, and it gets wiped). JSON file writes will **not** persist on Vercel. Use the `redis` driver with Upstash's free tier there, or host on a server with a persistent disk.
 
+Starter lessons from `starter-lessons.json` are copied into the `lessons` collection once, the first time it is empty. After that they are ordinary lessons: a deleted starter stays deleted.
+
 Audio is **not stored**. `GET /api/audio` generates TTS on demand and returns it with a long cache header (§3.8).
 
 ---
