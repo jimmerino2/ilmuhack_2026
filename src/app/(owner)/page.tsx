@@ -45,7 +45,8 @@ export default function TodayPage() {
   return (
     <main className="mm-main">
       <Header title={greeting()} />
-      {date === now && dashboard.data && !dashboard.data.closingCheckDone && <ClosingReminder date={date} />}
+      {/* Only once today's data is in: while switching days or returning to the page, the old data can still say "not done". */}
+      {date === now && dashboard.data?.date === now && !dashboard.stale && !dashboard.data.closingCheckDone && <ClosingReminder date={date} />}
       <BriefingDay
         date={date}
         setDate={setDate}

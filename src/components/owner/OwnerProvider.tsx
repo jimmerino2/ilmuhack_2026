@@ -198,14 +198,22 @@ function SignIn() {
 }
 
 // Small data hook: refetches when deps or the global version change.
+// `stale`: the page came back from a hidden <Activity> (cacheComponents keeps routes alive), so
+// `data` may be old until the refetch lands. Refetches after our own actions are not marked stale.
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   const { version } = useOwner();
-  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
+  const key = JSON.stringify([...deps, version]);
+  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean; key?: string; stale?: boolean }>({
+    loading: true,
+  });
   useEffect(() => {
     let live = true;
+    // Same key as the data we hold means this effect re-ran on re-show, not because inputs changed.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setState((s) => (s.key === key && !s.stale ? { ...s, stale: true } : s));
     load().then(
-      (data) => live && setState({ data, loading: false }),
-      (e: unknown) => live && setState({ error: e instanceof Error ? e.message : String(e), loading: false }),
+      (data) => live && setState({ data, loading: false, key }),
+      (e: unknown) => live && setState({ error: e instanceof Error ? e.message : String(e), loading: false, key }),
     );
     return () => {
       live = false;
