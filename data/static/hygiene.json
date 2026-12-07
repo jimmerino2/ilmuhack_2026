@@ -1,0 +1,7 @@
+[
+  { "id": "mask", "icon": "😷", "labels": { "en": "Mask", "ms": "Pelitup muka", "zh": "口罩", "bn": "মাস্ক", "ne": "मास्क", "my": "မျက်နှာဖုံး", "id": "Masker" } },
+  { "id": "gloves", "icon": "🧤", "labels": { "en": "Gloves", "ms": "Sarung tangan", "zh": "手套", "bn": "হাতমোজা", "ne": "पन्जा", "my": "လက်အိတ်", "id": "Sarung tangan" } },
+  { "id": "apron", "icon": "🥼", "labels": { "en": "Apron", "ms": "Apron", "zh": "圍裙", "bn": "অ্যাপ্রন", "ne": "एप्रोन", "my": "ရှေ့ခံအင်္ကျီ", "id": "Celemek" } },
+  { "id": "shoe_cover", "icon": "🥾", "labels": { "en": "Shoe cover", "ms": "Penutup kasut", "zh": "鞋套", "bn": "জুতার কভার", "ne": "जुत्ताको कभर", "my": "ဖိနပ်အဖုံး", "id": "Penutup sepatu" } },
+  { "id": "cap", "icon": "🧢", "labels": { "en": "Cap or head cover", "ms": "Topi atau penutup kepala", "zh": "帽子或頭套", "bn": "টুপি বা মাথার আবরণ", "ne": "टोपी वा टाउको छोप्ने", "my": "ဦးထုပ် သို့မဟုတ် ခေါင်းစည်း", "id": "Topi atau penutup kepala" } }
+]

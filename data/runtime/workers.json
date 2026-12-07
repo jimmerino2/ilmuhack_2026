@@ -1,0 +1,4 @@
+[
+  { "id": "w_ali", "name": "Ali", "phone": "60100000001", "language": "bn", "startDate": "2026-12-07", "optedIn": true, "active": true },
+  { "id": "w_ram", "name": "Ram", "phone": "60100000002", "language": "ne", "startDate": "2026-12-07", "optedIn": true, "active": true }
+]

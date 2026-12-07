@@ -1,0 +1,59 @@
+{
+  "profile": {
+    "name": { "en": "Miao Miao Chicken Rice", "zh": "淼淼雞飯" },
+    "tagline": { "zh": "讓你吃得安心，健康，美味", "en": "Good Food, Good Mood" },
+    "location": "Stall inside Restoran Puchong Meet You (遇見茶餐室), Puchong, Selangor",
+    "mealsServed": ["breakfast", "lunch"],
+    "hours": {
+      "needsConfirm": true,
+      "options": [
+        { "open": "07:30", "close": "15:00", "source": "poster" },
+        { "open": "07:45", "close": "15:00", "source": "Facebook" }
+      ]
+    },
+    "services": ["dine-in", "lunch box orders", "delivery (GrabFood)"],
+    "payment": "Cashless preferred: Touch 'n Go eWallet QR, with a soundbox that announces payments",
+    "contact": "010-362 5688 (phone + WhatsApp)",
+    "ownerLanguages": ["Chinese (Mandarin, Cantonese, Hokkien)", "Malay", "English"],
+    "operations": [
+      "Owner cooks all food and sauces, and takes orders from customers.",
+      "Foreign staff do prep (washing and cutting vegetables, poultry), serving, washing and cleaning.",
+      "Serving system: blue numbered cups + clips. The clip goes on the plate so staff know which number gets which dish.",
+      "Pricing: a price clip is also placed on the plate, so staff collect the right amount.",
+      "Payment is mostly cashless. The soundbox confirms the amount received. Staff must tell the owner whether it was cash or e-wallet.",
+      "Hygiene and appearance (required): mask, gloves, apron, shoe cover, cap or head cover.",
+      "Phones: staff keep them, but don't use them while working (quick calls only).",
+      "After hours: the owner doesn't contact staff after work or on off days.",
+      "Training method: a briefing before work, repeated daily until it sticks."
+    ],
+    "trainingHotspots": [
+      "Dish names that look alike: 滑雞 (smooth sliced chicken) vs 雞絲 (shredded chicken); 鮮蝦 (fresh prawn) vs 蝦雲吞 (prawn wantan). Combination dishes (#3-5) differ by one ingredient.",
+      "Sizes: S / M / B for wantan soup and fragrant rice.",
+      "Range prices for bean sprouts and gizzard/liver depend on portion size."
+    ],
+    "openQuestions": [
+      "Opening time: 7:30 or 7:45 am? When do staff arrive to prep?",
+      "Prawn Hor Fun is RM 13, more than Prawn + Shredded Chicken (RM 10). Is that correct (more prawns)?",
+      "What portions match each price in the ranges (bean sprouts RM 1.50 / 3.00 / 4.50? gizzard/liver RM 3 / 5?)",
+      "What languages do the workers speak and read best? How many workers are there?",
+      "Do staff handle lunch box orders (packing, labelling)?",
+      "Does the poster's 森森 (wood radical) need fixing? The printed menu correctly shows 淼淼 (water radical)."
+    ]
+  },
+  "menu": [
+    { "no": 1, "category": "main", "nameEn": "Ipoh Chicken Rice", "nameZh": "怡保滑雞飯", "price": 8.5 },
+    { "no": 2, "category": "main", "nameEn": "Ipoh Bean Sprouts Chicken Rice", "nameZh": "怡保芽菜滑雞飯", "price": 10 },
+    { "no": 3, "category": "main", "nameEn": "Prawn + Shredded Chicken + Wantan Hor Fun", "nameZh": "鮮蝦雞絲雲吞河粉", "price": 12 },
+    { "no": 4, "category": "main", "nameEn": "Prawn + Shredded Chicken Hor Fun", "nameZh": "鮮蝦雞絲河粉", "price": 10 },
+    { "no": 5, "category": "main", "nameEn": "Prawn Wantan + Shredded Chicken Hor Fun", "nameZh": "蝦雲吞雞絲河粉", "price": 10 },
+    { "no": 6, "category": "main", "nameEn": "Chicken Hor Fun", "nameZh": "滑雞河粉", "price": 9.5 },
+    { "no": 7, "category": "main", "nameEn": "Prawn Hor Fun", "nameZh": "鮮蝦河粉", "price": 13, "needsConfirm": true },
+    { "no": 8, "category": "main", "nameEn": "Shredded Chicken Hor Fun", "nameZh": "雞絲河粉", "price": 8 },
+    { "no": 9, "category": "main", "nameEn": "Prawn Wantan Hor Fun", "nameZh": "蝦雲吞河粉", "price": 7.5 },
+    { "no": 10, "category": "main", "nameEn": "Prawn Wantan Soup", "nameZh": "蝦雲吞湯", "sizes": { "S": 7, "M": 10, "B": 14 } },
+    { "no": 11, "category": "addon", "nameEn": "Half Chicken", "nameZh": "半隻雞", "price": 31 },
+    { "no": 12, "category": "addon", "nameEn": "Bean Sprouts", "nameZh": "豆芽", "range": { "min": 1.5, "max": 4.5 }, "needsConfirm": true },
+    { "no": 13, "category": "addon", "nameEn": "Fragrant Rice", "nameZh": "油飯", "sizes": { "S": 1, "B": 2 } },
+    { "no": 14, "category": "addon", "nameEn": "Gizzard / Liver", "nameZh": "雞胗 / 雞肝", "range": { "min": 3, "max": 5 }, "needsConfirm": true }
+  ]
+}

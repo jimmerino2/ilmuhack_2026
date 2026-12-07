@@ -145,3 +145,39 @@ export type CollectionName =
   | "closing-checks"
   | "pins"
   | "feedback";
+
+// data/static/stall.json
+export interface MenuItem {
+  no: number;
+  category: "main" | "addon";
+  nameEn: string;
+  nameZh: string;
+  price?: number; // RM
+  sizes?: Record<string, number>; // S / M / B
+  range?: { min: number; max: number };
+  needsConfirm?: boolean; // ⚠ in the Stall Profile: owner has not confirmed
+}
+
+export interface StallProfile {
+  name: { en: string; zh: string };
+  tagline: { zh: string; en: string };
+  location: string;
+  mealsServed: string[];
+  hours: {
+    needsConfirm: boolean;
+    options: { open: string; close: string; source: string }[];
+  };
+  services: string[];
+  payment: string;
+  contact: string;
+  ownerLanguages: string[];
+  operations: string[];
+  trainingHotspots: string[];
+  openQuestions: string[];
+  approvedAt?: string; // set by PUT /api/stall/profile
+}
+
+export interface StallFile {
+  profile: StallProfile;
+  menu: MenuItem[];
+}

@@ -1,0 +1,9 @@
+[
+  { "code": "en", "label": "English", "nativeLabel": "English" },
+  { "code": "ms", "label": "Malay", "nativeLabel": "Bahasa Melayu" },
+  { "code": "zh", "label": "Chinese", "nativeLabel": "中文" },
+  { "code": "bn", "label": "Bengali", "nativeLabel": "বাংলা" },
+  { "code": "ne", "label": "Nepali", "nativeLabel": "नेपाली" },
+  { "code": "my", "label": "Burmese", "nativeLabel": "မြန်မာ" },
+  { "code": "id", "label": "Indonesian", "nativeLabel": "Bahasa Indonesia" }
+]

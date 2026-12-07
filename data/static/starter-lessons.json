@@ -1,0 +1,411 @@
+[
+  {
+    "id": "l_hygiene_kit",
+    "title": "Hygiene kit",
+    "titleTranslations": {
+      "en": "Hygiene kit",
+      "ms": "Kit kebersihan"
+    },
+    "category": "hygiene",
+    "sourceText": "Stall Profile: §4 Hygiene and appearance; Phones",
+    "status": "published",
+    "isStarter": true,
+    "starterOrder": 1,
+    "mistakeTypeId": "hygiene",
+    "steps": [
+      {
+        "stepNo": 1,
+        "text": "Wear your mask.",
+        "icon": "😷",
+        "translations": {
+          "en": "Wear your mask.",
+          "ms": "Pakai pelitup muka anda."
+        }
+      },
+      {
+        "stepNo": 2,
+        "text": "Wear your gloves.",
+        "icon": "🧤",
+        "translations": {
+          "en": "Wear your gloves.",
+          "ms": "Pakai sarung tangan anda."
+        }
+      },
+      {
+        "stepNo": 3,
+        "text": "Wear your apron.",
+        "icon": "🥼",
+        "translations": {
+          "en": "Wear your apron.",
+          "ms": "Pakai apron anda."
+        }
+      },
+      {
+        "stepNo": 4,
+        "text": "Wear your shoe covers.",
+        "icon": "🥾",
+        "translations": {
+          "en": "Wear your shoe covers.",
+          "ms": "Pakai penutup kasut anda."
+        }
+      },
+      {
+        "stepNo": 5,
+        "text": "Wear your cap or head cover.",
+        "icon": "🧢",
+        "translations": {
+          "en": "Wear your cap or head cover.",
+          "ms": "Pakai topi atau penutup kepala anda."
+        }
+      },
+      {
+        "stepNo": 6,
+        "text": "Do not use your phone while working.",
+        "icon": "📵",
+        "translations": {
+          "en": "Do not use your phone while working.",
+          "ms": "Jangan guna telefon semasa bekerja."
+        }
+      },
+      {
+        "stepNo": 7,
+        "text": "Quick calls only.",
+        "icon": "📞",
+        "translations": {
+          "en": "Quick calls only.",
+          "ms": "Panggilan ringkas sahaja."
+        }
+      }
+    ],
+    "questionsForOwner": [
+      "When must staff put on the full hygiene kit (on arrival, before prep, before serving)?",
+      "When must gloves be changed?"
+    ],
+    "createdAt": "2026-12-03T00:00:00+08:00"
+  },
+  {
+    "id": "l_cup_clip",
+    "title": "Blue cup + clip serving",
+    "titleTranslations": {
+      "en": "Blue cup + clip serving",
+      "ms": "Hidangan cawan biru + klip"
+    },
+    "category": "serving",
+    "sourceText": "Stall Profile: §4 Serving system; Pricing; Payment",
+    "status": "published",
+    "isStarter": true,
+    "starterOrder": 2,
+    "mistakeTypeId": "wrong_customer",
+    "steps": [
+      {
+        "stepNo": 1,
+        "text": "Each blue cup has a number.",
+        "icon": "🔵",
+        "translations": {
+          "en": "Each blue cup has a number.",
+          "ms": "Setiap cawan biru ada nombor."
+        }
+      },
+      {
+        "stepNo": 2,
+        "text": "The clip on the plate shows the cup number.",
+        "icon": "📎",
+        "translations": {
+          "en": "The clip on the plate shows the cup number.",
+          "ms": "Klip pada pinggan menunjukkan nombor cawan."
+        }
+      },
+      {
+        "stepNo": 3,
+        "text": "Serve the dish to that cup number.",
+        "icon": "🍽️",
+        "translations": {
+          "en": "Serve the dish to that cup number.",
+          "ms": "Hidangkan makanan ke nombor cawan itu."
+        }
+      },
+      {
+        "stepNo": 4,
+        "text": "Check the price clip on the plate.",
+        "icon": "🏷️",
+        "translations": {
+          "en": "Check the price clip on the plate.",
+          "ms": "Semak klip harga pada pinggan."
+        }
+      },
+      {
+        "stepNo": 5,
+        "text": "Collect the amount on the price clip.",
+        "icon": "💰",
+        "translations": {
+          "en": "Collect the amount on the price clip.",
+          "ms": "Ambil jumlah pada klip harga."
+        }
+      },
+      {
+        "stepNo": 6,
+        "text": "Listen to the soundbox for the amount received.",
+        "icon": "🔔",
+        "translations": {
+          "en": "Listen to the soundbox for the amount received.",
+          "ms": "Dengar soundbox untuk jumlah yang diterima."
+        }
+      },
+      {
+        "stepNo": 7,
+        "text": "Tell the owner: cash or e-wallet.",
+        "icon": "🗣️",
+        "translations": {
+          "en": "Tell the owner: cash or e-wallet.",
+          "ms": "Beritahu pemilik: tunai atau e-dompet."
+        }
+      }
+    ],
+    "questionsForOwner": [
+      "Where do the numbered cups go (customer table or counter)?",
+      "Who puts the clip on the plate, and what should staff do if a clip is missing?",
+      "What should staff do if the soundbox amount is different from the price clip?"
+    ],
+    "createdAt": "2026-12-03T00:00:00+08:00"
+  },
+  {
+    "id": "l_lookalike",
+    "title": "Look-alike dishes",
+    "titleTranslations": {
+      "en": "Look-alike dishes",
+      "ms": "Hidangan yang nampak serupa"
+    },
+    "category": "serving",
+    "sourceText": "Stall Profile: §5 Training hotspots; §2 Main menu",
+    "status": "published",
+    "isStarter": true,
+    "starterOrder": 3,
+    "steps": [
+      {
+        "stepNo": 1,
+        "text": "滑雞 Sliced Chicken: smooth sliced chicken.",
+        "icon": "🍗",
+        "translations": {
+          "en": "滑雞 Sliced Chicken: smooth sliced chicken.",
+          "ms": "滑雞 Sliced Chicken: ayam hirisan yang licin."
+        }
+      },
+      {
+        "stepNo": 2,
+        "text": "雞絲 Shredded Chicken: shredded chicken.",
+        "icon": "🥢",
+        "translations": {
+          "en": "雞絲 Shredded Chicken: shredded chicken.",
+          "ms": "雞絲 Shredded Chicken: ayam carik."
+        }
+      },
+      {
+        "stepNo": 3,
+        "text": "滑雞 and 雞絲 are different dishes.",
+        "icon": "⚠️",
+        "translations": {
+          "en": "滑雞 and 雞絲 are different dishes.",
+          "ms": "滑雞 dan 雞絲 ialah hidangan berbeza."
+        }
+      },
+      {
+        "stepNo": 4,
+        "text": "鮮蝦 Prawn: fresh prawn.",
+        "icon": "🦐",
+        "translations": {
+          "en": "鮮蝦 Prawn: fresh prawn.",
+          "ms": "鮮蝦 Prawn: udang segar."
+        }
+      },
+      {
+        "stepNo": 5,
+        "text": "蝦雲吞 Prawn Wantan: prawn wantan.",
+        "icon": "🥟",
+        "translations": {
+          "en": "蝦雲吞 Prawn Wantan: prawn wantan.",
+          "ms": "蝦雲吞 Prawn Wantan: wantan udang."
+        }
+      },
+      {
+        "stepNo": 6,
+        "text": "鮮蝦 and 蝦雲吞 are different dishes.",
+        "icon": "⚠️",
+        "translations": {
+          "en": "鮮蝦 and 蝦雲吞 are different dishes.",
+          "ms": "鮮蝦 dan 蝦雲吞 ialah hidangan berbeza."
+        }
+      },
+      {
+        "stepNo": 7,
+        "text": "Dishes 3, 4, 5 differ by one ingredient.",
+        "icon": "🔢",
+        "translations": {
+          "en": "Dishes 3, 4, 5 differ by one ingredient.",
+          "ms": "Hidangan 3, 4, 5 berbeza satu bahan."
+        }
+      },
+      {
+        "stepNo": 8,
+        "text": "Check the dish name on the menu.",
+        "icon": "👀",
+        "translations": {
+          "en": "Check the dish name on the menu.",
+          "ms": "Semak nama hidangan pada menu."
+        }
+      }
+    ],
+    "questionsForOwner": [
+      "How can staff tell 滑雞 from 雞絲 on the plate (what does each look like)?"
+    ],
+    "createdAt": "2026-12-03T00:00:00+08:00"
+  },
+  {
+    "id": "l_veg_prep",
+    "title": "Vegetable prep",
+    "titleTranslations": {
+      "en": "Vegetable prep",
+      "ms": "Penyediaan sayur"
+    },
+    "category": "prep",
+    "sourceText": "Stall Profile: §4 Foreign staff: prep",
+    "status": "published",
+    "isStarter": true,
+    "starterOrder": 4,
+    "mistakeTypeId": "prep",
+    "steps": [
+      {
+        "stepNo": 1,
+        "text": "Wash the vegetables.",
+        "icon": "🥬",
+        "translations": {
+          "en": "Wash the vegetables.",
+          "ms": "Basuh sayur."
+        }
+      },
+      {
+        "stepNo": 2,
+        "text": "Cut the vegetables.",
+        "icon": "🔪",
+        "translations": {
+          "en": "Cut the vegetables.",
+          "ms": "Potong sayur."
+        }
+      },
+      {
+        "stepNo": 3,
+        "text": "Wear your gloves during prep.",
+        "icon": "🧤",
+        "translations": {
+          "en": "Wear your gloves during prep.",
+          "ms": "Pakai sarung tangan semasa penyediaan."
+        }
+      }
+    ],
+    "questionsForOwner": [
+      "Which vegetables does staff prep?",
+      "How should they be washed (how many times)?",
+      "How should each vegetable be cut (size, shape)?",
+      "What time does prep start, and how much is needed each day?",
+      "Where do cut vegetables go afterwards?"
+    ],
+    "createdAt": "2026-12-03T00:00:00+08:00"
+  },
+  {
+    "id": "l_poultry_prep",
+    "title": "Poultry prep",
+    "titleTranslations": {
+      "en": "Poultry prep",
+      "ms": "Penyediaan unggas"
+    },
+    "category": "prep",
+    "sourceText": "Stall Profile: §4 Foreign staff: prep",
+    "status": "published",
+    "isStarter": true,
+    "starterOrder": 5,
+    "steps": [
+      {
+        "stepNo": 1,
+        "text": "Wash the poultry.",
+        "icon": "🍗",
+        "translations": {
+          "en": "Wash the poultry.",
+          "ms": "Basuh unggas."
+        }
+      },
+      {
+        "stepNo": 2,
+        "text": "Cut the poultry.",
+        "icon": "🔪",
+        "translations": {
+          "en": "Cut the poultry.",
+          "ms": "Potong unggas."
+        }
+      },
+      {
+        "stepNo": 3,
+        "text": "Wear your gloves during prep.",
+        "icon": "🧤",
+        "translations": {
+          "en": "Wear your gloves during prep.",
+          "ms": "Pakai sarung tangan semasa penyediaan."
+        }
+      }
+    ],
+    "questionsForOwner": [
+      "Which poultry does staff prep (whole chicken, parts)?",
+      "How should it be washed and cut?",
+      "Where and at what temperature is raw poultry kept, and for how long?",
+      "Must poultry use a separate board and knife from vegetables?"
+    ],
+    "createdAt": "2026-12-03T00:00:00+08:00"
+  },
+  {
+    "id": "l_cleaning",
+    "title": "Cleaning",
+    "titleTranslations": {
+      "en": "Cleaning",
+      "ms": "Pembersihan"
+    },
+    "category": "cleaning",
+    "sourceText": "Stall Profile: §4 Foreign staff: washing and cleaning",
+    "status": "published",
+    "isStarter": true,
+    "starterOrder": 6,
+    "mistakeTypeId": "cleaning",
+    "steps": [
+      {
+        "stepNo": 1,
+        "text": "Wash used plates.",
+        "icon": "🍽️",
+        "translations": {
+          "en": "Wash used plates.",
+          "ms": "Basuh pinggan yang telah digunakan."
+        }
+      },
+      {
+        "stepNo": 2,
+        "text": "Wash used blue cups.",
+        "icon": "🥤",
+        "translations": {
+          "en": "Wash used blue cups.",
+          "ms": "Basuh cawan biru yang telah digunakan."
+        }
+      },
+      {
+        "stepNo": 3,
+        "text": "Clean your work area.",
+        "icon": "🧽",
+        "translations": {
+          "en": "Clean your work area.",
+          "ms": "Bersihkan kawasan kerja anda."
+        }
+      }
+    ],
+    "questionsForOwner": [
+      "What exactly must staff wash and clean (tables, floor, equipment)?",
+      "What soap or cleaner should they use?",
+      "When must cleaning be done (during service, at closing)?"
+    ],
+    "createdAt": "2026-12-03T00:00:00+08:00"
+  }
+]
