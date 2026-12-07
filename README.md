@@ -14,6 +14,7 @@ pnpm ai-check                # end-to-end AI check with the keys in .env (mock w
 pnpm build
 OWNER_TOKEN=... bash scripts/smoke.sh   # calls every P0 endpoint on localhost:3000
 BASE_URL=https://your-app.vercel.app OWNER_TOKEN=... bash scripts/smoke.sh   # same, against a deployment
+BASE_URL=... OWNER_TOKEN=... pnpm load-real                    # load data/real-setup.json (see Run the demo)
 BASE_URL=... OWNER_TOKEN=... bash scripts/cleanup-smoke.sh   # deletes the "Smoke" workers and "[smoke]" lessons it left
 BASE_URL=... OWNER_TOKEN=... bash scripts/persist-check.sh    # before a redeploy: creates a "Persist" worker, prints its id
 ID=<id> BASE_URL=... OWNER_TOKEN=... bash scripts/persist-check.sh   # after: checks it survived, then deletes it
@@ -22,7 +23,92 @@ ID=<id> BASE_URL=... OWNER_TOKEN=... bash scripts/persist-check.sh   # after: ch
 - **Mock mode:** with `LLM_API_KEY`, `STT_API_KEY`, `TTS_API_KEY` or the WhatsApp keys empty, AI and WhatsApp calls return mock data or only log. The app runs without any key.
 - **Storage:** `STORE_DRIVER=file` writes `data/runtime/*.json` (local). On Vercel use `STORE_DRIVER=redis`, because Vercel's filesystem is read-only. Credentials are read from `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`, falling back to `KV_REST_API_URL` / `KV_REST_API_TOKEN`, which Vercel's Upstash integration sets for you. Each collection is a Redis hash at `<STORE_PREFIX>:<collection>` (default prefix `prod`), with atomic per-record writes, so it is safe with many Vercel instances. Old JSON-array keys are migrated on first access. To test locally against the production database without touching its data, run with `STORE_DRIVER=redis STORE_PREFIX=dev`. Redis starts empty (no demo workers); create them with `POST /api/workers`.
 - **Auth:** owner routes need header `x-owner-token: $OWNER_TOKEN`. Cron routes need `Authorization: Bearer $CRON_SECRET`. Worker routes use the briefing token in the URL. An unset secret rejects every request.
-- **Errors:** `{ "ok": false, "error": { "code": "NOT_FOUND|VALIDATION|UNAUTHORIZED|AI_ERROR|INTERNAL", "message": "..." } }`.
+- **Errors:** `{ "ok": false, "error": { "code": "NOT_FOUND|VALIDATION|UNAUTHORIZED|CONFLICT|UNSUPPORTED_LANGUAGE|NO_TTS_PROVIDER|AI_ERROR|INTERNAL", "message": "..." } }`.
+
+## Run the demo
+
+### 1. Environment
+Copy `.env.example` to `.env` (local) or set the same names in Vercel. For the demo:
+
+| Variable | Demo value | Why |
+|---|---|---|
+| `OWNER_TOKEN` | random 32 chars | owner API header; the frontend asks for it once |
+| `CRON_SECRET` | random 32 chars | `Authorization: Bearer` for `/api/cron/*` |
+| `STORE_DRIVER` | `file` locally, `redis` on Vercel | Vercel's filesystem is read-only |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | from Vercel's Upstash integration | Redis store (or the `UPSTASH_REDIS_REST_*` pair) |
+| `STORE_PREFIX` | `prod` (Vercel), `dev` (local against the same Redis) | keeps environments apart |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | your OpenAI-compatible gateway | lessons, translation, mistake parsing; empty = mock AI |
+| `APP_URL` | the public URL | `/b/<token>` and `wa.me` links (falls back to `https://$VERCEL_URL`) |
+| `DEMO_IGNORE_WINDOW` | `true` only while demoing live WhatsApp | skips the 6:30–7:30 / work-hours checks |
+
+Leave the STT/TTS/WhatsApp keys empty. Voice is browser speech and the keyboard mic, and briefings are shared
+through `wa.me` links. `GET /api/health` shows what is live and what is mock.
+
+### 2. Load the real stall data
+```bash
+cp data/real-setup.example.json data/real-setup.json   # edit: real workers + the owner's instructions (gitignored)
+BASE_URL=https://<app> OWNER_TOKEN=... pnpm load-real
+```
+The script works through the API:
+- It creates the workers (`optedIn: true` only if the worker agreed in person; otherwise they reply YES on WhatsApp).
+- It generates one lesson per instruction, prints the AI's questions for the owner, and publishes only lessons with no open questions.
+- It generates tomorrow's briefings and prints each worker's `link` and `waShareLink`.
+
+It's safe to re-run: existing phones and instructions are skipped. After the owner answers questions in the
+app (or `POST /api/lessons/:id/answer`), run it again to publish those lessons.
+
+### 3. The daily flow
+1. **~6:45 MYT, morning:** the cron (`/api/cron/morning`) or the owner (`POST /api/briefings/generate`) creates one
+   briefing per opted-in worker. The scheduler picks the lesson, and any missing translation is made then.
+   Without WhatsApp keys, the owner taps each worker's `waShareLink` on the dashboard to send the link.
+2. **Worker, ~1 minute:** opens `/b/<token>` → ticks the hygiene kit → reads and hears the steps (browser speech in
+   their language) → taps Understand ✓ or Don't understand ?. The reply shows their streak.
+3. **During the day:** the owner logs mistakes (one tap, or a typed or dictated note that the AI parses). A mistake
+   today makes tomorrow's lesson for that worker.
+4. **15:00 MYT, closing:** the owner answers "Any mistakes today?" (`POST /api/closing-check`). Each closing-check
+   day without a mistake adds 1 to a worker's streak.
+
+### 4. Proof screenshots
+- **Owner screens** (frontend): dashboard (completion, streaks, "why this lesson"), lesson review showing
+  `questionsForOwner`, the workers list.
+- **Worker page** `/b/<token>` on a phone: a printed `link` from `load-real`, ideally in Bengali or Nepali
+  with ▶ speaking it.
+- **WhatsApp:** tap a `waShareLink` on the owner's phone; the message opens pre-filled in the worker's language.
+- **Terminal:** `pnpm ai-check` (real LLM, grounding result and per-function latency; report in `tmp-audio/report.json`),
+  `bash scripts/smoke.sh` (every endpoint), `pnpm load-real` output, `curl <app>/api/health`, `pnpm test`.
+- **Process:** `git log` (steady commits) and `docs/WORKLOG.md` (every decision and why).
+
+## Architecture
+
+- **Next.js App Router API** (`src/app/api/**`): thin handlers that parse with zod, check auth, call
+  `src/lib`, and return `{ ok, data }` or `{ ok, error }`. All business logic is in `src/lib`, so the WhatsApp
+  webhook, crons and HTTP routes share it. The UI is a separate frontend in the same app.
+- **Store** (`src/lib/store.ts`): no database. Static stall config is in `data/static/*.json`; runtime data goes
+  through one store with two drivers:
+  - `file` (local): JSON arrays in `data/runtime/`, with a per-file write queue.
+  - `redis` (Vercel): Upstash, one hash per collection. The record update is a single Lua script (deep merge
+    with `$if` guards), so many serverless instances can write at once without losing updates. Briefing ids are
+    `workerId:date`, so racing generates converge on one briefing.
+
+  Why: Vercel can't persist files, a hackathon doesn't need a database, and Upstash's free tier covers it.
+- **AI grounding** (`src/lib/ai/*`): every prompt carries the full Stall Profile and fixed rules: use only
+  profile and owner facts, put missing times/temperatures/amounts/prices into `questions_for_owner`, steps of
+  10 words or fewer, dish names kept as on the menu, JSON output. On top of the prompt:
+  - zod validation and one retry.
+  - A grounding check: numbers or Chinese text not found in the sources become owner questions.
+  - A dish-name check after translation: the item falls back to the source text rather than show a wrong name.
+  - AI output is always a draft until the owner publishes.
+- **Scheduler** (`src/lib/scheduler.ts`, pure, unit-tested): one lesson per worker per day, first match wins:
+  1. A pin covering today.
+  2. A confirmed mistake since the last briefing → that mistake type's lesson.
+  3. "Don't understand" last time → the same lesson again.
+  4. First 7 days → the next starter lesson.
+  5. Otherwise the published lesson seen longest ago.
+
+  The rule that fired is saved as `reason`. Streaks are computed from closing checks, never stored.
+- **Browser speech:** no paid TTS or STT. Each lesson title and step has `speak: { text, lang }` (BCP-47), and the
+  worker page reads it with `window.speechSynthesis` (hidden if the phone has no voice for that language). The
+  owner dictates with the phone keyboard's mic. Real TTS (`audioUrl`) turns on if a key is ever added.
 
 ## Endpoints
 
