@@ -8,14 +8,20 @@ import { systemPrompt } from "./prompts";
 // Stall Profile and the owner's instruction don't support ("a tray"). The numeric/Chinese
 // heuristic in grounding.ts can't catch invented wording; this can. It never edits steps:
 // each claim becomes an owner question, and the owner decides.
+// One entry per step, evidence first: making the model look for the supporting sentence before it
+// flags anything cut false positives on steps copied straight from the instruction (seen live).
 const TASK = `You are a strict fact checker for a draft training lesson. Do NOT rewrite anything.
-For each step, list specific claims (objects, places, times, amounts, people, rules, dish details) that are
-NOT supported by the Stall Profile or the owner's instruction. Rewording a supported fact is fine. Plain actions
-the instruction implies are fine. If everything is supported, return an empty list.
-Return JSON: {"unsupported": [{"stepNo": number, "claim": short noun phrase, as in "Step 2 mentions a tray"}]}`;
+For EACH step: first look for the sentence in the owner's instruction or the Stall Profile that supports it,
+and copy it into "evidence" (or null if there is none). Then, only if some specific detail of the step
+(object, place, time, amount, person, rule, dish pairing) is supported by nothing, put that detail in
+"unsupported" as a short noun phrase of at most 6 words, e.g. "a tray" or "the cup on the plate". Otherwise null.
+Rewording a supported fact is fine. Plain actions the instruction or the profile's staff duties imply are fine.
+Return JSON: {"steps": [{"stepNo": number, "evidence": string|null, "unsupported": string|null}]}`;
 
 const Schema = z.object({
-  unsupported: z.array(z.object({ stepNo: z.coerce.number().int(), claim: z.string().trim().min(1) })).default([]),
+  steps: z
+    .array(z.object({ stepNo: z.coerce.number().int(), evidence: z.string().nullish(), unsupported: z.string().nullish() }))
+    .default([]),
 });
 
 export interface UnsupportedClaim {
@@ -42,9 +48,12 @@ export async function findUnsupportedClaims(
       schema: Schema,
     });
     const seen = new Set<string>();
-    return out.unsupported
-      .filter((c) => c.stepNo >= 1 && c.stepNo <= lesson.steps.length)
-      .map((c) => ({ stepNo: c.stepNo, claim: c.claim.replace(/[.。]+$/, "") }))
+    const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return out.steps
+      .filter((c) => c.stepNo >= 1 && c.stepNo <= lesson.steps.length && c.unsupported?.trim())
+      .map((c) => ({ stepNo: c.stepNo, claim: c.unsupported!.trim().replace(/[.。]+$/, "") }))
+      // An echo of the whole step isn't a claim: the model failed to isolate a detail.
+      .filter((c) => norm(c.claim) !== norm(lesson.steps[c.stepNo - 1].text))
       .filter((c) => {
         const k = `${c.stepNo}:${c.claim.toLowerCase()}`;
         return !seen.has(k) && (seen.add(k), true);

@@ -56,6 +56,7 @@ async function main() {
   let flags: ReturnType<typeof groundingFlags> = [];
   if (lesson) {
     console.log(JSON.stringify(lesson, null, 2));
+    for (const q of lesson.questionsForOwner) console.log(`      ? ${/^Step \d+ mentions /.test(q) ? "[self-check] " : ""}${q}`);
     const long = lesson.steps.filter((s) => s.text.split(/\s+/).length > 10);
     record("buildLesson steps <= 10 words", long.length === 0, `${lesson.steps.length} steps${long.length ? `, too long: ${long.map((s) => s.text)}` : ""}`);
     flags = groundingFlags(lesson, INSTRUCTION, stallFile);
@@ -126,6 +127,7 @@ async function main() {
   const zh = await step("buildLesson (zh)", () => buildLesson(INSTRUCTION_ZH, stallFile, { category: "serving" }));
   if (zh) {
     console.log(JSON.stringify(zh, null, 2));
+    for (const q of zh.questionsForOwner) console.log(`      ? ${/^Step \d+ mentions /.test(q) ? "[self-check] " : ""}${q}`);
     const notEnglish = [zh.title, ...zh.steps.map((s) => s.text)].filter((t) => HAN_SHARE(t) > 0.3);
     record("buildLesson (zh) English steps", notEnglish.length === 0, notEnglish.length ? `Chinese left in: ${notEnglish}` : `${zh.steps.length} English steps`);
     const noZh = zh.steps.filter((s) => !s.textZh).length + (zh.titleZh ? 0 : 1);
@@ -146,14 +148,20 @@ async function main() {
     console.log(JSON.stringify(prof, null, 2));
     const sources = `${JSON.stringify(answers)}\n${JSON.stringify(stallFile.menu)}\n${profileText(stallFile)}`;
     const u = ungroundedTerms(JSON.stringify(prof.profile), sources);
-    record("draftProfile schema", true, "matches the PUT /api/stall/profile schema");
+    record("draftProfile schema", true, `matches the PUT /api/stall/profile schema; ${prof.questionsForOwner.length} owner questions`);
+    for (const q of prof.questionsForOwner) console.log(`      ? ${q}`);
     record("grounding (profile)", u.length === 0, u.length ? u.map((x) => `"${x.term}"`).join(", ") : `nothing outside answers/menu/profile; ${prof.questionsForOwner.length} questions for the owner`);
   }
 
   // (h) starter track from the profile
   const starters = await step("buildStarterLessons", () => buildStarterLessons(stallFile, 6));
   if (starters) {
-    for (const [i, l] of starters.entries()) console.log(`  starter ${i + 1}: [${l.category}] ${l.title} / ${l.titleZh ?? "-"} (${l.steps.length} steps, ${l.questionsForOwner.length} questions)\n${l.steps.map((s) => `      - ${s.text}`).join("\n")}`);
+    for (const [i, l] of starters.entries()) {
+      console.log(`  starter ${i + 1}: [${l.category}] ${l.title} / ${l.titleZh ?? "-"} (${l.steps.length} steps)`);
+      for (const s of l.steps) console.log(`      - ${s.text}${s.textZh ? `  ||  ${s.textZh}` : ""}`);
+      // "Step N mentions …" questions come from the grounding self-check call.
+      for (const q of l.questionsForOwner) console.log(`      ? ${/^Step \d+ mentions /.test(q) ? "[self-check] " : ""}${q}`);
+    }
     const flags = starters.flatMap((l, i) => groundingFlags(l, "", stallFile).map((f) => `lesson ${i + 1} ${f.where} "${f.term}"`));
     record("buildStarterLessons", starters.length > 0 && starters.length <= 6, `${starters.length} drafts; Chinese copy on ${starters.filter((l) => l.titleZh).length}`);
     record("grounding (starters)", flags.length === 0, flags.join("; ") || "nothing outside the profile");

@@ -117,7 +117,11 @@ describe("buildLesson: English steps + Chinese copy", () => {
   it("self-check: each unsupported claim becomes an owner question; steps are never edited", async () => {
     vi.stubEnv("LLM_API_KEY", "k");
     const { buildLesson } = await import("./buildLesson");
-    queue.push(JSON.stringify(good), JSON.stringify({ unsupported: [{ stepNo: 2, claim: "a tray." }, { stepNo: 9, claim: "out of range" }] }));
+    queue.push(JSON.stringify(good), JSON.stringify({ steps: [
+      { stepNo: 1, evidence: "每位客人都拿一個藍色號碼杯。", unsupported: null },
+      { stepNo: 2, evidence: null, unsupported: "a tray." },
+      { stepNo: 9, evidence: null, unsupported: "out of range" },
+    ] }));
     const d = await buildLesson(ZH_CUP_CLIP);
     expect(checks()).toHaveLength(1);
     const sent = JSON.parse(checks()[0].messages.at(-1)!.content);
@@ -143,7 +147,14 @@ describe("buildLesson: English steps + Chinese copy", () => {
   it("an empty self-check adds nothing", async () => {
     vi.stubEnv("LLM_API_KEY", "k");
     const { buildLesson } = await import("./buildLesson");
-    queue.push(JSON.stringify(good), JSON.stringify({ unsupported: [] }));
+    queue.push(JSON.stringify(good), JSON.stringify({ steps: [{ stepNo: 1, evidence: "x", unsupported: null }] }));
+    expect((await buildLesson(ZH_CUP_CLIP)).questionsForOwner).toEqual([]);
+  });
+
+  it("ignores a 'claim' that just echoes the whole step", async () => {
+    vi.stubEnv("LLM_API_KEY", "k");
+    const { buildLesson } = await import("./buildLesson");
+    queue.push(JSON.stringify(good), JSON.stringify({ steps: [{ stepNo: 1, evidence: null, unsupported: "Give each customer a blue numbered cup" }] }));
     expect((await buildLesson(ZH_CUP_CLIP)).questionsForOwner).toEqual([]);
   });
 });

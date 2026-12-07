@@ -10,6 +10,9 @@ import { LessonDraftSchema, type LessonDraft } from "./schemas";
 const TASK = (n: number) => `Write the new-worker starter track: up to ${n} short lessons, in the order a new worker
 should learn them, covering only duties named in the Stall Profile (e.g. hygiene kit, serving system,
 look-alike dishes, prep, cleaning, payment). One topic per lesson.
+Look-alike ingredients (滑雞 vs 雞絲, 鮮蝦 vs 蝦雲吞) are not dishes: name them with the profile's words. When a
+step compares dishes, compare menu dishes that differ only by that ingredient, e.g. 滑雞河粉 Chicken Hor Fun vs
+雞絲河粉 Shredded Chicken Hor Fun.
 Write title and text in English; title_zh and text_zh are the same in Traditional Chinese (as on the menu) for the owner.
 When a step mentions a menu dish, write BOTH its names exactly as on the menu, e.g. "怡保滑雞飯 Ipoh Chicken Rice".
 Return JSON: {"lessons": [{"title": string, "title_zh": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
