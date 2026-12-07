@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { StallFile } from "@/types";
 import { stallFile, starterLessons } from "../static";
 import { dishNameProblems, fixDishNames, withGroundingQuestions } from "./buildLesson";
+import { withSelfCheck } from "./groundingCheck";
 import { chatJson, isMock } from "./provider";
 import { systemPrompt } from "./prompts";
 import { LessonDraftSchema, type LessonDraft } from "./schemas";
@@ -33,5 +34,8 @@ export async function buildStarterLessons(profile: StallFile = stallFile, count 
     check: (v) => v.lessons.map((l, i) => { const p = dishNameProblems(l); return p ? `lesson ${i + 1}: ${p}` : null; }).filter(Boolean).join(" ") || null,
     returnOnCheckFailure: true,
   });
-  return out.lessons.slice(0, count).map((d) => withGroundingQuestions(fixDishNames(d), "", profile));
+  // One self-check call per lesson, in parallel; a failed check just adds no questions.
+  return Promise.all(
+    out.lessons.slice(0, count).map((d) => withSelfCheck(withGroundingQuestions(fixDishNames(d), "", profile), "", profile)),
+  );
 }

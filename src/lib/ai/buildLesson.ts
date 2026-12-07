@@ -4,6 +4,7 @@ import { isMock, chatJson } from "./provider";
 import { systemPrompt } from "./prompts";
 import { BuildLessonSchema, type LessonDraft } from "./schemas";
 import { flagsAsQuestions, groundingFlags } from "./grounding";
+import { withSelfCheck } from "./groundingCheck";
 import { canonicalizeDishes, dishProblems, repairTranslation, translationProblems } from "./dishNames";
 
 // Steps are always written in English: it's the source every worker translation is made from,
@@ -83,7 +84,8 @@ export async function buildLesson(
     returnOnCheckFailure: true, // dish names are then fixed deterministically; the owner reviews the draft anyway
   });
   const draft = fixDishNames(hint?.category ? { ...raw, category: hint.category } : raw);
-  return { ...withGroundingQuestions(draft, instruction, profile), sourceLang: asLang(raw.sourceLang, instruction) };
+  const grounded = await withSelfCheck(withGroundingQuestions(draft, instruction, profile), instruction, profile);
+  return { ...grounded, sourceLang: asLang(raw.sourceLang, instruction) };
 }
 
 // Anything the model wrote that is not in the instruction or profile becomes an owner question.

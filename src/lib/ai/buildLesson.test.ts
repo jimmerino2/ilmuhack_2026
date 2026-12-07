@@ -31,6 +31,10 @@ const good = {
   source_lang: "zh",
 };
 
+// Only the lesson-generation calls (the grounding self-check that follows is counted separately).
+const gen = () => calls.filter((c) => c.messages[0].content.includes("ONE short training lesson"));
+const checks = () => calls.filter((c) => c.messages[0].content.includes("strict fact checker"));
+
 beforeEach(() => {
   queue.length = 0;
   calls.length = 0;
@@ -59,8 +63,8 @@ describe("buildLesson: English steps + Chinese copy", () => {
     const chinese = { ...good, title: "藍色號碼杯", steps: [{ text: "給每位客人一個藍色號碼杯。", text_zh: "給每位客人一個藍色號碼杯。" }] };
     queue.push(JSON.stringify(chinese), JSON.stringify(good));
     const d = await buildLesson(ZH_CUP_CLIP);
-    expect(calls).toHaveLength(2);
-    expect(calls[1].messages.at(-1)!.content).toMatch(/must be English/);
+    expect(gen()).toHaveLength(2);
+    expect(gen()[1].messages.at(-1)!.content).toMatch(/must be English/);
     expect(d.steps[0].text).toBe("Give each customer a blue numbered cup.");
   });
 
@@ -69,7 +73,7 @@ describe("buildLesson: English steps + Chinese copy", () => {
     const { buildLesson } = await import("./buildLesson");
     queue.push(JSON.stringify({ ...good, steps: [{ text: "Give each customer a blue numbered cup." }] }), JSON.stringify(good));
     await expect(buildLesson(ZH_CUP_CLIP)).resolves.toMatchObject({ titleZh: "藍色號碼杯和夾子" });
-    expect(calls).toHaveLength(2);
+    expect(gen()).toHaveLength(2);
   });
 
   it("repairs a Chinese copy that lost a dish name, keeping both the step and the copy", async () => {
@@ -88,8 +92,8 @@ describe("buildLesson: English steps + Chinese copy", () => {
     const half = { ...good, steps: [{ text: "Do not mix up chicken hor fun and Shredded Chicken Hor Fun.", text_zh: "不要搞混滑雞河粉和雞絲河粉。" }] };
     queue.push(JSON.stringify(half), JSON.stringify(half)); // still incomplete after the retry
     const d = await buildLesson("Don't mix up 滑雞河粉 and 雞絲河粉.");
-    expect(calls).toHaveLength(2);
-    expect(calls[1].messages.at(-1)!.content).toMatch(/both names exactly.*滑雞河粉 Chicken Hor Fun/);
+    expect(gen()).toHaveLength(2);
+    expect(gen()[1].messages.at(-1)!.content).toMatch(/both names exactly.*滑雞河粉 Chicken Hor Fun/);
     expect(d.steps[0].text).toBe("Do not mix up 滑雞河粉 Chicken Hor Fun and 雞絲河粉 Shredded Chicken Hor Fun.");
     expect(d.steps[0].textZh).toBe("不要搞混滑雞河粉 Chicken Hor Fun和雞絲河粉 Shredded Chicken Hor Fun。");
   });
@@ -108,5 +112,38 @@ describe("buildLesson: English steps + Chinese copy", () => {
     expect(d.sourceLang).toBe("zh");
     expect(d.steps[0]).toMatchObject({ text: "[en] 每位客人都拿一個藍色號碼杯", textZh: "每位客人都拿一個藍色號碼杯" });
     expect(d.steps).toHaveLength(5);
+  });
+
+  it("self-check: each unsupported claim becomes an owner question; steps are never edited", async () => {
+    vi.stubEnv("LLM_API_KEY", "k");
+    const { buildLesson } = await import("./buildLesson");
+    queue.push(JSON.stringify(good), JSON.stringify({ unsupported: [{ stepNo: 2, claim: "a tray." }, { stepNo: 9, claim: "out of range" }] }));
+    const d = await buildLesson(ZH_CUP_CLIP);
+    expect(checks()).toHaveLength(1);
+    const sent = JSON.parse(checks()[0].messages.at(-1)!.content);
+    expect(sent.owner_instruction).toBe(ZH_CUP_CLIP);
+    expect(sent.steps).toEqual([{ stepNo: 1, text: good.steps[0].text }, { stepNo: 2, text: good.steps[1].text }]);
+    expect(checks()[0].messages[0].content).toContain("STALL PROFILE");
+    expect(d.questionsForOwner).toEqual(["Step 2 mentions a tray. Is that right?"]);
+    expect(d.steps.map((s) => s.text)).toEqual(good.steps.map((s) => s.text));
+  });
+
+  it("self-check failure is skipped and logged, the lesson still comes back", async () => {
+    vi.stubEnv("LLM_API_KEY", "k");
+    const { buildLesson } = await import("./buildLesson");
+    queue.push(JSON.stringify(good), "not json", "still not json");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const d = await buildLesson(ZH_CUP_CLIP);
+    expect(d.questionsForOwner).toEqual([]);
+    expect(d.steps).toHaveLength(2);
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("groundingCheck skipped"))).toBe(true);
+    warn.mockRestore();
+  });
+
+  it("an empty self-check adds nothing", async () => {
+    vi.stubEnv("LLM_API_KEY", "k");
+    const { buildLesson } = await import("./buildLesson");
+    queue.push(JSON.stringify(good), JSON.stringify({ unsupported: [] }));
+    expect((await buildLesson(ZH_CUP_CLIP)).questionsForOwner).toEqual([]);
   });
 });

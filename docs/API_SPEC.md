@@ -308,6 +308,7 @@ One provider wrapper with an OpenAI-style interface (`LLM_BASE_URL`, `LLM_API_KE
   - If it still fails, the text is **rewritten deterministically** from `stall.json`. In English, the mention becomes the canonical pair. In translations, the missing name is added next to the one present, or the pair is appended in parentheses. Steps and translations are never dropped.
   - A full dish name counts as one word for the 10-word step limit.
 - **Grounding check:** numbers (times, temperatures, amounts, prices) and Chinese text in a generated lesson must appear in the instruction or the Stall Profile. Anything else is added to `questionsForOwner` as "Check step N: "75" is not in the Stall Profile…".
+- **Grounding self-check:** after buildLesson and after each starter lesson, one extra LLM call (`groundingCheck`) gets the profile, the instruction and the steps, and returns `{ unsupported: [{ stepNo, claim }] }`. Each claim becomes an owner question, "Step 2 mentions a tray. Is that right?". It **never edits the steps**. If the call fails it is skipped and logged. It is skipped in mock mode.
 - **STT:** accepts webm, ogg (WhatsApp voice notes, opus), m4a/mp4, mp3, wav; other formats → `400 VALIDATION`. Files are renamed to a matching extension before upload.
 - **TTS:** `TTS_PROVIDER=auto|openai|google`. Language support:
 

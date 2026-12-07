@@ -122,9 +122,10 @@ describe("buildStarterLessons dish check", () => {
     const { buildStarterLessons } = await import("./buildStarterLessons");
     const lesson = (text: string) => ({ title: "Look-alike Dishes", category: "serving", steps: [{ text }], questions_for_owner: [] });
     const first = JSON.stringify({ lessons: [lesson("Do not confuse chicken hor fun with shredded chicken hor fun.")] });
-    queue.push(first, first);
+    queue.push(first, first, JSON.stringify({ unsupported: [{ stepNo: 1, claim: "a tray" }] }));
     const [l] = await buildStarterLessons(undefined, 1);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3); // 2 generation attempts + 1 self-check
     expect(l.steps[0].text).toBe("Do not confuse 滑雞河粉 Chicken Hor Fun with 雞絲河粉 Shredded Chicken Hor Fun.");
+    expect(l.questionsForOwner).toEqual(["Step 1 mentions a tray. Is that right?"]);
   });
 });
