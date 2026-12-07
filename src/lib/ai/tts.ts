@@ -4,7 +4,8 @@ import { ApiError } from "../api";
 import { client, timed } from "./provider";
 
 // TTS_PROVIDER = openai | google | auto (default auto: every provider with a key, in that order,
-// and the first that supports the language wins). No key at all = mock (silent MP3).
+// and the first that supports the language wins). No key at all: 422 NO_TTS_PROVIDER, and the
+// worker page speaks the text with the browser (`speak` in the worker view).
 export type TtsProviderName = "openai" | "google";
 
 // Language support per provider, from their docs (Dec 2026):
@@ -37,14 +38,6 @@ export function ttsProviderFor(lang: Lang): TtsProviderName | null {
 // the page speaks `speak` with the browser instead.
 export const ttsSupports = (lang: Lang): boolean => ttsProviderFor(lang) !== null;
 
-// A few MPEG-1 Layer III frames (44.1 kHz, 128 kbps, zeroed payload) = valid, silent MP3.
-// Lets the frontend's <audio> element work in mock mode.
-function silentMp3(): Buffer {
-  const frame = Buffer.alloc(417);
-  frame.set([0xff, 0xfb, 0x90, 0x00]);
-  return Buffer.concat(Array.from({ length: 20 }, () => frame));
-}
-
 async function openaiTts(text: string): Promise<Buffer> {
   const res = await client("TTS_API_KEY").audio.speech.create({
     model: process.env.TTS_MODEL || "gpt-4o-mini-tts",
@@ -75,7 +68,9 @@ const cache = new Map<string, Buffer>();
 export const ttsCacheSize = () => cache.size;
 
 export async function tts(text: string, lang: Lang): Promise<Buffer> {
-  if (ttsIsMock()) return silentMp3();
+  if (ttsIsMock()) {
+    throw new ApiError("NO_TTS_PROVIDER", "No TTS provider is configured; use browser speech (speak) instead", 422);
+  }
   const provider = ttsProviderFor(lang);
   if (!provider) {
     throw new ApiError("UNSUPPORTED_LANGUAGE", `No configured TTS provider supports "${lang}"`, 422);

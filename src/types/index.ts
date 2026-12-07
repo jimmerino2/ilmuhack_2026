@@ -112,6 +112,7 @@ export type ErrorCode =
   | "AI_ERROR"
   | "CONFLICT"
   | "UNSUPPORTED_LANGUAGE"
+  | "NO_TTS_PROVIDER"
   | "INTERNAL";
 
 export type ApiSuccess<T> = { ok: true; data: T };

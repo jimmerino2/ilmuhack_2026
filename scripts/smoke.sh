@@ -39,6 +39,8 @@ status() {
 
 check "GET /api/health" GET /api/health "" none
 expect "health lists mock flags" '"mock":{'
+# No TTS key: /api/audio must refuse (422 NO_TTS_PROVIDER) instead of sending silence.
+echo "$OUT" | grep -q '"tts":true' && TTS_NONE=1 || TTS_NONE=0
 check "GET /api/auth/check" GET /api/auth/check
 status "GET /api/auth/check without token -> 401" 401 "$BASE/api/auth/check"
 
@@ -102,8 +104,13 @@ FID=$(field id)
 check "GET /api/feedback?status=pending" GET "/api/feedback?status=pending"
 expect "pending feedback lists the new draft" "\"id\":\"$FID\""
 
-CODE=$(curl -s -o /tmp/smoke.mp3 -w "%{http_code} %{content_type}" "$BASE/api/audio?lesson=l_cup_clip&step=1&lang=ms")
-case "$CODE" in "200 audio/mpeg") echo "PASS GET /api/audio";; *) echo "FAIL GET /api/audio -> $CODE"; FAIL=1;; esac
+CODE=$(curl -s -o /tmp/smoke.audio -w "%{http_code} %{content_type}" "$BASE/api/audio?lesson=l_cup_clip&step=1&lang=ms")
+if [ "$TTS_NONE" = 1 ]; then
+  if [ "${CODE%% *}" = 422 ] && grep -q NO_TTS_PROVIDER /tmp/smoke.audio; then echo "PASS GET /api/audio -> 422 NO_TTS_PROVIDER (no TTS key)"
+  else echo "FAIL GET /api/audio without TTS -> $CODE"; FAIL=1; fi
+else
+  case "$CODE" in "200 audio/mpeg") echo "PASS GET /api/audio";; *) echo "FAIL GET /api/audio -> $CODE"; FAIL=1;; esac
+fi
 
 # Auth must be enforced.
 CODE=$(curl -s -o /dev/null -w "%{http_code}" "$BASE/api/workers")

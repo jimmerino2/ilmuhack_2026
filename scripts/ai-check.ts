@@ -40,7 +40,7 @@ async function main() {
   const modes = {
     llm: isMock() ? "mock" : `live (${model()}, vision ${visionModel()})`,
     stt: isMock("STT_API_KEY") ? "mock" : "live",
-    tts: ttsIsMock() ? "mock" : `live (${LANGS.concat("en").map((l) => `${l}:${ttsProviderFor(l) ?? "none"}`).join(" ")})`,
+    tts: ttsIsMock() ? "none (browser speech)" : `live (${LANGS.concat("en").map((l) => `${l}:${ttsProviderFor(l) ?? "none"}`).join(" ")})`,
   };
   console.log("modes:", JSON.stringify(modes));
 
@@ -82,6 +82,10 @@ async function main() {
         record(`tts ${lang}`, mp3.length > 0, `${mp3.length} bytes -> ${path.relative(process.cwd(), file)}`);
       } catch (e) {
         const code = (e as { code?: string }).code;
+        if (code === "NO_TTS_PROVIDER") {
+          console.log(`SKIP tts ${lang}: no TTS provider (the worker page uses browser speech)`);
+          continue;
+        }
         record(`tts ${lang}`, code === "UNSUPPORTED_LANGUAGE", code === "UNSUPPORTED_LANGUAGE" ? "unsupported (422), as designed" : String(e));
       }
     }

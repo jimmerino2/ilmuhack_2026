@@ -13,7 +13,7 @@ Priority: **P0** = needed for the demo · **P1** = makes the WhatsApp flow work 
 // success
 { "ok": true, "data": ... }
 // error
-{ "ok": false, "error": { "code": "NOT_FOUND" | "VALIDATION" | "UNAUTHORIZED" | "AI_ERROR" | "CONFLICT" | "UNSUPPORTED_LANGUAGE" | "INTERNAL", "message": string } }
+{ "ok": false, "error": { "code": "NOT_FOUND" | "VALIDATION" | "UNAUTHORIZED" | "AI_ERROR" | "CONFLICT" | "UNSUPPORTED_LANGUAGE" | "NO_TTS_PROVIDER" | "INTERNAL", "message": string } }
 ```
 
 - **Owner endpoints:** header `x-owner-token: <OWNER_TOKEN>` (from env). Keep it simple: one stall, one owner.
@@ -246,7 +246,7 @@ Save which rule fired in `reason`, so the owner's page can show "why this lesson
 ### 4.8 Audio (public)
 | P | Method | Path | Query | Returns |
 |---|---|---|---|---|
-| P0 | GET | `/api/audio` | `?lesson=&step=&lang=` (`step=all` reads the whole lesson as one clip, used for the WhatsApp audio message) | `audio/mpeg`, with `Cache-Control: public, max-age=31536000, immutable`. `422 UNSUPPORTED_LANGUAGE` if no configured TTS provider speaks `lang` |
+| P0 | GET | `/api/audio` | `?lesson=&step=&lang=` (`step=all` reads the whole lesson as one clip, used for the WhatsApp audio message) | `audio/mpeg`, with `Cache-Control: public, max-age=31536000, immutable`. `422 NO_TTS_PROVIDER` when no TTS key is set (the page uses browser speech via `speak`), `422 UNSUPPORTED_LANGUAGE` if the configured providers don't speak `lang` |
 
 Generates TTS on demand from the step's translation. Add `&v=<lesson updatedAt>` to the URL so edited lessons get fresh audio.
 
@@ -315,7 +315,7 @@ One provider wrapper with an OpenAI-style interface (`LLM_BASE_URL`, `LLM_API_KE
   | my | – | – |
   | id | ✓ | ✓ id-ID |
 
-  `auto` picks the first provider (OpenAI, then Google) that has a key and speaks the language. Unsupported → `422 UNSUPPORTED_LANGUAGE`, and the worker view returns `audioUrl: null` for that language. Clips are cached in memory by (provider, lang, text hash), 200 entries per instance. In mock mode (no TTS key) every language returns a short silent MP3.
+  `auto` picks the first provider (OpenAI, then Google) that has a key and speaks the language. Unsupported → `422 UNSUPPORTED_LANGUAGE`, and the worker view returns `audioUrl: null` for that language. Clips are cached in memory by (provider, lang, text hash), 200 entries per instance. With no TTS key there is no audio at all: `/api/audio` returns `422 NO_TTS_PROVIDER`, `audioUrl` is `null`, and the worker page speaks `speak.text` with the browser's `speechSynthesis`. WhatsApp briefings then send no audio message.
 
 | Function | Input | Output |
 |---|---|---|

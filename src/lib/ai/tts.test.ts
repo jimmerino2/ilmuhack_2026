@@ -4,12 +4,12 @@ import { tts, ttsIsMock, ttsProviderFor, ttsProviders, ttsSupports } from "./tts
 afterEach(() => vi.unstubAllEnvs());
 
 describe("tts provider selection", () => {
-  it("is mock with no keys, and then supports every language", async () => {
+  it("with no keys supports nothing and throws NO_TTS_PROVIDER (422): no silent audio", async () => {
     vi.stubEnv("TTS_API_KEY", "");
     vi.stubEnv("GOOGLE_TTS_API_KEY", "");
     expect(ttsIsMock()).toBe(true);
-    expect(ttsSupports("my")).toBe(false); // no provider: browser speech instead
-    expect((await tts("x", "bn")).subarray(0, 2)).toEqual(Buffer.from([0xff, 0xfb]));
+    expect(ttsSupports("en")).toBe(false); // the page uses browser speech instead
+    await expect(tts("x", "bn")).rejects.toMatchObject({ code: "NO_TTS_PROVIDER", status: 422 });
   });
   it("auto uses openai first, then google for languages openai lacks", () => {
     vi.stubEnv("TTS_API_KEY", "k");
