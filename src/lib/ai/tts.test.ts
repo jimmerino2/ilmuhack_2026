@@ -8,7 +8,7 @@ describe("tts provider selection", () => {
     vi.stubEnv("TTS_API_KEY", "");
     vi.stubEnv("GOOGLE_TTS_API_KEY", "");
     expect(ttsIsMock()).toBe(true);
-    expect(ttsSupports("my")).toBe(true);
+    expect(ttsSupports("my")).toBe(false); // no provider: browser speech instead
     expect((await tts("x", "bn")).subarray(0, 2)).toEqual(Buffer.from([0xff, 0xfb]));
   });
   it("auto uses openai first, then google for languages openai lacks", () => {

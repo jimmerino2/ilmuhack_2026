@@ -157,7 +157,7 @@ interface FeedbackDraft {
 | P | Method | Path | Body / query | Returns |
 |---|---|---|---|---|
 | P0 | GET | `/api/lessons` | `?status=draft\|published` | `Lesson[]`, sorted by `starterOrder` ascending (starter lessons first), then `createdAt` ascending |
-| P0 | GET | `/api/lessons/:id` | `?lang=bn` | `Lesson` (with steps in `lang` if given) |
+| P0 | GET | `/api/lessons/:id` | `?lang=bn` | `Lesson` with title and steps in `lang` if given (else the source text), plus `speak: { text, lang }` on the title and on every step (BCP-47, see the worker view) |
 | P0 | POST | `/api/lessons/generate` | `{ text, category?, mistakeTypeId? }` **or** multipart `audio` | draft `Lesson` + `questionsForOwner` |
 | P0 | PATCH | `/api/lessons/:id` | `{ title?, steps?, category?, mistakeTypeId? }` | `Lesson` |
 | P0 | POST | `/api/lessons/:id/publish` | – | translates into every active worker language → `status: "published"` |
@@ -184,7 +184,13 @@ interface FeedbackDraft {
 | P0 | POST | `/api/b/:token/hygiene` | token | `{ items: { [itemId]: boolean } }` | `Briefing` |
 | P0 | POST | `/api/b/:token/understood` | token | `{ understood: boolean }` | sets `completedAt` → `{ streak, message }` |
 
-Worker view response (`GET /api/b/:token`), already in the worker's language:
+Worker view response (`GET /api/b/:token`), already in the worker's language.
+- `speak` on the title and on every step drives browser speech (`window.speechSynthesis`). `speak.text`
+  is the text shown, and `speak.lang` is its BCP-47 tag: en→`en-US`, ms→`ms-MY`, zh→`zh-CN`,
+  bn→`bn-BD`, ne→`ne-NP`, my→`my-MM`, id→`id-ID`. Where a translation is missing, the step shows the
+  English source and `speak.lang` is `en-US`.
+- `audioUrl` is set only when a real TTS provider speaks the language (see §5). Otherwise it is `null`
+  and the page uses `speak`.
 ```json
 {
   "worker": { "name": "Ali", "language": "bn" },
@@ -192,7 +198,10 @@ Worker view response (`GET /api/b/:token`), already in the worker's language:
   "hygiene": [{ "id": "mask", "label": "মাস্ক", "icon": "😷" }],
   "lesson": {
     "id": "l_cup_clip", "title": "...",
-    "steps": [{ "stepNo": 1, "text": "...", "icon": "🔵", "audioUrl": "/api/audio?lesson=l_cup_clip&step=1&lang=bn" }]   // audioUrl null when no TTS provider speaks the language
+    "speak": { "text": "...", "lang": "bn-BD" },
+    "steps": [{ "stepNo": 1, "text": "...", "icon": "🔵", "imageUrl": null,
+                "audioUrl": null,
+                "speak": { "text": "...", "lang": "bn-BD" } }]
   },
   "streak": 6,
   "status": { "startedAt": null, "completedAt": null }

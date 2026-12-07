@@ -52,6 +52,7 @@ expect "invite returns a wa.me link" '"waLink":"https://wa.me/'
 
 check "GET /api/lessons" GET "/api/lessons?status=published"
 check "GET /api/lessons/:id?lang=ms" GET "/api/lessons/l_cup_clip?lang=ms"
+expect "lesson detail speaks Malay" '"lang":"ms-MY"'
 # "[smoke]" in the source text and title lets scripts/cleanup-smoke.sh find this lesson,
 # even if the run stops before the PATCH.
 check "POST /api/lessons/generate" POST /api/lessons/generate '{"text":"[smoke] Put the clip on the plate. Check the price clip."}'
@@ -81,6 +82,7 @@ check "POST /api/briefings/:id/send" POST "/api/briefings/$BID/send"
 expect "send returns waShareLink" '"waShareLink":"https://wa.me/'
 if [ -n "$BT" ]; then
   check "GET /api/b/:token" GET "/api/b/$BT" "" none
+  expect "worker view has browser-speech text" '"speak":{"text":'
   check "POST /api/b/:token/start" POST "/api/b/$BT/start" "" none
   check "POST /api/b/:token/hygiene" POST "/api/b/$BT/hygiene" '{"items":{"mask":true}}' none
   check "POST /api/b/:token/understood" POST "/api/b/$BT/understood" '{"understood":true}' none

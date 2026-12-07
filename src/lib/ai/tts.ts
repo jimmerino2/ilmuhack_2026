@@ -33,8 +33,9 @@ export function ttsProviderFor(lang: Lang): TtsProviderName | null {
   return ttsProviders().find((p) => TTS_SUPPORT[p][lang]) ?? null;
 }
 
-// The worker view hides the audio button when this is false.
-export const ttsSupports = (lang: Lang): boolean => ttsIsMock() || ttsProviderFor(lang) !== null;
+// True only when a real provider speaks `lang`. False → the worker view sends audioUrl: null and
+// the page speaks `speak` with the browser instead.
+export const ttsSupports = (lang: Lang): boolean => ttsProviderFor(lang) !== null;
 
 // A few MPEG-1 Layer III frames (44.1 kHz, 128 kbps, zeroed payload) = valid, silent MP3.
 // Lets the frontend's <audio> element work in mock mode.

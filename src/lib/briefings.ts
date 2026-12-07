@@ -1,7 +1,8 @@
 import { nanoid } from "nanoid";
 import { notFound, validation } from "./api";
 import { today } from "./dates";
-import { listLessons, localizeLesson, requireLesson } from "./lessons";
+import { listLessons, requireLesson } from "./lessons";
+import { speakableLesson } from "./speech";
 import { pickLesson } from "./scheduler";
 import * as store from "./store";
 import { hygieneItems, mistakeTypes } from "./static";
@@ -88,7 +89,7 @@ async function requireByToken(token: string): Promise<{ briefing: Briefing; work
 // Only this briefing's worker and lesson are returned: a token must never expose anyone else's data.
 export async function workerView(token: string) {
   const { briefing, worker } = await requireByToken(token);
-  const lesson = localizeLesson(await requireLesson(briefing.lessonId), worker.language);
+  const lesson = speakableLesson(await requireLesson(briefing.lessonId), worker.language);
   const [mistakes, checks] = await Promise.all([store.getAll("mistakes"), store.getAll("closing-checks")]);
   const v = lesson.updatedAt ?? lesson.createdAt;
   return {
@@ -103,13 +104,16 @@ export async function workerView(token: string) {
     lesson: {
       id: lesson.id,
       title: lesson.title,
+      speak: lesson.speak,
       steps: lesson.steps.map((s) => ({
         stepNo: s.stepNo,
         text: s.text,
         icon: s.icon ?? null,
         imageUrl: s.imageUrl ?? null,
-        // null when no TTS provider speaks this language, so the page hides the play button.
+        // Real TTS clip, or null when no provider speaks this language: then the page uses `speak`
+        // with the browser's speechSynthesis.
         audioUrl: ttsSupports(worker.language) ? audioPath(lesson.id, s.stepNo, worker.language, v) : null,
+        speak: s.speak,
       })),
     },
     streak: computeStreak(worker, mistakes, checks, today()),
