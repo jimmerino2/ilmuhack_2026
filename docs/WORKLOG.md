@@ -98,3 +98,71 @@ Each entry: decision, then why.
 - **docs/FRONTEND_GUIDE.md examples are real responses** from `next start` (file driver, mock mode,
   `APP_URL=http://localhost:3000`), captured in one scripted run. Arrays are cut to 1–2 items and long
   strings to 120 characters, so the guide stays readable. I didn't commit the capture script (it was a one-off).
+- **README endpoint list updated** with the new routes and `pnpm ai-check`, and it links to the frontend guide.
+
+## Final report
+
+### Done
+- **Step 1: AI layer.**
+  - Real-provider code is in place for buildLesson, translateSteps (dish-name check), parseMistake,
+    draftFeedback, draftProfile, readMenu (`LLM_VISION_MODEL`), buildStarterLessons and reviseLesson.
+  - JSON mode with fallback, zod validation, one retry, latency and token logging (`aiStats()`).
+  - transcribe() handles webm/ogg/opus/m4a/mp3/wav. tts() works through OpenAI and/or Google, with a
+    422 for unsupported languages and an in-memory cache.
+  - `scripts/ai-check.ts` (`pnpm ai-check`).
+- **Step 2: endpoints.** health, auth/check, onboarding/starter-lessons, workers/:id/invite,
+  lessons/:id/answer, briefings `link` + `waShareLink`, briefings/:id/send, and GET feedback. All are in
+  `docs/API_SPEC.md` with zod, owner auth and mock mode.
+- **Step 3: quality.**
+  - smoke.sh covers every endpoint (41 checks; it passes on the file driver and on Redis `dev`).
+  - 117 vitest tests (was 73).
+  - `docs/FRONTEND_GUIDE.md` covers all 7 screens with captured responses.
+
+### Still mock (no keys anywhere)
+| Capability | Status | To go live, set |
+|---|---|---|
+| LLM (all text functions) | mock | `LLM_API_KEY` (+ `LLM_BASE_URL`, `LLM_MODEL` for ILMU or another OpenAI-compatible API) |
+| Menu photo (readMenu) | mock | the above + `LLM_VISION_MODEL` if the text model can't read images |
+| STT | mock | `STT_API_KEY` (+ `STT_BASE_URL` / `STT_MODEL`) |
+| TTS | mock (silent MP3) | `TTS_API_KEY` (OpenAI) and/or `GOOGLE_TTS_API_KEY` |
+| WhatsApp | log only | `WA_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_VERIFY_TOKEN`, `WA_BOT_PHONE` |
+
+### Providers and models (defaults, when keys are added)
+- LLM: any OpenAI-compatible chat API; default model `gpt-4o-mini`, vision = same unless `LLM_VISION_MODEL`.
+- STT: OpenAI `whisper-1`.
+- TTS: OpenAI `gpt-4o-mini-tts` (voice `alloy`), and Google Cloud TTS (REST, default voice per language).
+
+### TTS language support
+| Lang | OpenAI | Google | With both keys (`auto`) |
+|---|---|---|---|
+| en English | ✓ | ✓ en-US | OpenAI |
+| ms Malay | ✓ | ✓ ms-MY | OpenAI |
+| zh Chinese | ✓ | ✓ cmn-TW | OpenAI |
+| bn Bengali | – | ✓ bn-IN | Google |
+| ne Nepali | ✓ | – | OpenAI |
+| my Burmese | – | – | **none → 422, `audioUrl: null`** |
+| id Indonesian | ✓ | ✓ id-ID | OpenAI |
+
+### Grounding test
+- **Mock run: passed.** No number or Chinese term outside the instruction or profile. This is expected,
+  since the mock only splits the owner's own text, so it says nothing about a real model.
+- The real-model grounding test has **not run** (no LLM key).
+- The check itself is unit-tested. It also runs on every generated, regenerated and starter lesson,
+  adding "Check step N: …" questions for the owner.
+
+### Average latency per AI function
+Not measured: there were no real calls (`aiStats()` was empty after the mock run). With keys, `pnpm ai-check`
+prints and saves per-function averages to `tmp-audio/report.json`.
+
+### Paid AI usage this session
+None. ai-check ran once, in mock mode; 1 of the 2 allowed runs is unused.
+
+### Blocked / needs you
+1. **AI keys.** Add the variables in the table above to `.env`, then run `pnpm ai-check` once (about 5 LLM calls,
+   ≤ 4 TTS clips). Add `docs/menu.jpg` to include the menu-photo test.
+2. **Native-speaker check** of the fixed bn/ne/my strings (share text, invite, YES reply, streak messages,
+   hygiene labels, starter-lesson translations are en+ms only).
+3. **WhatsApp templates** `daily_briefing_ready` ({{1}} name, {{2}} link) and `join_invite` ({{1}} name)
+   must be approved in WhatsApp Manager with exactly those parameters.
+4. **Still open from before:** `git push` is refused (skyfoojs has no write access to
+   jimmerino2/ilmuhack_2026), and the Vercel token can't be used by the CLI. Nothing was pushed or deployed.
