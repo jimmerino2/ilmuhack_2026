@@ -16,7 +16,7 @@ BASE_URL=https://your-app.vercel.app OWNER_TOKEN=... bash scripts/smoke.sh   # s
 ```
 
 - **Mock mode:** with `LLM_API_KEY`, `STT_API_KEY`, `TTS_API_KEY` or the WhatsApp keys empty, AI and WhatsApp calls return mock data or only log. The app runs without any key.
-- **Storage:** `STORE_DRIVER=file` writes `data/runtime/*.json` (local). On Vercel use `STORE_DRIVER=redis` with the two `UPSTASH_*` variables, because Vercel's filesystem is read-only. Redis starts empty (no demo workers); create them with `POST /api/workers`.
+- **Storage:** `STORE_DRIVER=file` writes `data/runtime/*.json` (local). On Vercel use `STORE_DRIVER=redis`, because Vercel's filesystem is read-only. Credentials are read from `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`, falling back to `KV_REST_API_URL` / `KV_REST_API_TOKEN`, which Vercel's Upstash integration sets for you. Redis starts empty (no demo workers); create them with `POST /api/workers`.
 - **Auth:** owner routes need header `x-owner-token: $OWNER_TOKEN`. Cron routes need `Authorization: Bearer $CRON_SECRET`. Worker routes use the briefing token in the URL. An unset secret rejects every request.
 - **Errors:** `{ "ok": false, "error": { "code": "NOT_FOUND|VALIDATION|UNAUTHORIZED|AI_ERROR|INTERNAL", "message": "..." } }`.
 

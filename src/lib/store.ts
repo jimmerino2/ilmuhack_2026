@@ -74,23 +74,41 @@ const fileDriver: Driver = {
 };
 
 // ---- redis driver ----
+type Env = Record<string, string | undefined>;
+
+// Misconfiguration, not a runtime fault: route() shows this message to the caller.
+// It names env variables only, never their values.
+export class StoreConfigError extends Error {}
+const val = (v: string | undefined) => (v ?? "").trim() || undefined;
+
+// Upstash's own names first, then the KV_* names that Vercel's Upstash integration creates.
+// Each pair is taken whole, so a URL from one pair is never mixed with a token from the other.
+export function redisConfig(env: Env = process.env): { url: string; token: string } {
+  const pairs: [string, string][] = [
+    ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],
+    ["KV_REST_API_URL", "KV_REST_API_TOKEN"],
+  ];
+  for (const [u, t] of pairs) {
+    const url = val(env[u]);
+    const token = val(env[t]);
+    if (url && token) return { url, token };
+  }
+  throw new StoreConfigError(
+    "STORE_DRIVER=redis but no Redis credentials are set. Set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN, " +
+      "or KV_REST_API_URL + KV_REST_API_TOKEN (created by Vercel's Upstash integration).",
+  );
+}
+
 let redis: Redis | undefined;
+const getRedis = (): Redis => (redis ??= new Redis(redisConfig()));
 const redisKey = (c: CollectionName) => `stallmate:${c}`;
 
 const redisDriver: Driver = {
   async load(c) {
-    redis ??= new Redis({
-      url: process.env.UPSTASH_REDIS_REST_URL ?? "",
-      token: process.env.UPSTASH_REDIS_REST_TOKEN ?? "",
-    });
-    return (await redis.get<unknown[]>(redisKey(c))) ?? [];
+    return (await getRedis().get<unknown[]>(redisKey(c))) ?? [];
   },
   async save(c, items) {
-    redis ??= new Redis({
-      url: process.env.UPSTASH_REDIS_REST_URL ?? "",
-      token: process.env.UPSTASH_REDIS_REST_TOKEN ?? "",
-    });
-    await redis.set(redisKey(c), items);
+    await getRedis().set(redisKey(c), items);
   },
 };
 

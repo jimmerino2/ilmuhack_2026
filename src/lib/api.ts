@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
+import { StoreConfigError } from "./store";
 import type { ApiFailure, ApiSuccess, ErrorCode } from "@/types";
 
 export function ok<T>(data: T, init?: ResponseInit): NextResponse<ApiSuccess<T>> {
@@ -100,6 +101,10 @@ export function route(
       if (e instanceof ZodError) {
         const msg = e.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; ");
         return fail("VALIDATION", msg, 400);
+      }
+      if (e instanceof StoreConfigError) {
+        console.error("[store]", e.message);
+        return fail("INTERNAL", e.message, 500);
       }
       console.error("[api] unhandled", e);
       return fail("INTERNAL", "Internal error", 500);
