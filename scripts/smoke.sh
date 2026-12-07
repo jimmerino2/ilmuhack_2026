@@ -3,7 +3,9 @@
 #   OWNER_TOKEN=secret bash scripts/smoke.sh                                  # http://localhost:3000
 #   BASE_URL=https://your-app.vercel.app OWNER_TOKEN=secret bash scripts/smoke.sh
 # OWNER_TOKEN must match the server's. Works in mock mode (no AI keys).
-# It writes test data (a deactivated "Smoke" worker, one lesson) to whichever server you point it at.
+# It writes test data to whichever server you point it at: a deactivated worker named "Smoke",
+# one lesson tagged "[smoke]" and today's closing check (allGood: true).
+# Remove the worker and lesson afterwards with scripts/cleanup-smoke.sh.
 set -u
 BASE="${BASE_URL:-http://localhost:3000}"
 BASE="${BASE%/}"
@@ -32,9 +34,11 @@ check "PATCH /api/workers/:id" PATCH "/api/workers/$WID" '{"optedIn":true}'
 
 check "GET /api/lessons" GET "/api/lessons?status=published"
 check "GET /api/lessons/:id?lang=ms" GET "/api/lessons/l_cup_clip?lang=ms"
-check "POST /api/lessons/generate" POST /api/lessons/generate '{"text":"Put the clip on the plate. Check the price clip."}'
+# "[smoke]" in the source text and title lets scripts/cleanup-smoke.sh find this lesson,
+# even if the run stops before the PATCH.
+check "POST /api/lessons/generate" POST /api/lessons/generate '{"text":"[smoke] Put the clip on the plate. Check the price clip."}'
 LID=$(field id)
-check "PATCH /api/lessons/:id" PATCH "/api/lessons/$LID" '{"title":"Smoke lesson"}'
+check "PATCH /api/lessons/:id" PATCH "/api/lessons/$LID" '{"title":"[smoke] Smoke lesson"}'
 check "POST /api/lessons/:id/publish" POST "/api/lessons/$LID/publish"
 
 check "POST /api/briefings/generate" POST /api/briefings/generate '{}'

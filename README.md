@@ -13,6 +13,7 @@ pnpm test                    # scheduler + streak unit tests
 pnpm build
 OWNER_TOKEN=... bash scripts/smoke.sh   # calls every P0 endpoint on localhost:3000
 BASE_URL=https://your-app.vercel.app OWNER_TOKEN=... bash scripts/smoke.sh   # same, against a deployment
+BASE_URL=... OWNER_TOKEN=... bash scripts/cleanup-smoke.sh   # deletes the "Smoke" workers and "[smoke]" lessons it left
 ```
 
 - **Mock mode:** with `LLM_API_KEY`, `STT_API_KEY`, `TTS_API_KEY` or the WhatsApp keys empty, AI and WhatsApp calls return mock data or only log. The app runs without any key.
