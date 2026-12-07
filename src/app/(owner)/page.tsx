@@ -47,6 +47,7 @@ export default function TodayPage() {
   return (
     <main className="mm-main">
       <Header title={greeting()} />
+      {date === now && dashboard.data && !dashboard.data.closingCheckDone && <ClosingReminder date={date} />}
       <BriefingDay
         date={date}
         setDate={setDate}
@@ -74,9 +75,7 @@ export default function TodayPage() {
         </div>
       )}
 
-      {dashboard.data && (
-        <DaySummary dashboard={dashboard.data} isToday={date === now} />
-      )}
+      {dashboard.data && <MistakesThisWeek dashboard={dashboard.data} />}
 
       <span className="mm-label">Briefings</span>
       {recent.loading ? (
@@ -170,55 +169,44 @@ function WorkerDayRow({ worker, briefing, sendable }: { worker: WorkerWithStatus
   );
 }
 
-// Dashboard extras: this week's mistakes and the end-of-day check.
-function DaySummary({ dashboard, isToday }: { dashboard: Dashboard; isToday: boolean }) {
-  const { api } = useOwner();
-  const { busy, error, run } = useAction();
-  const close = (allGood: boolean) => run(allGood ? "good" : "bad", () => api("/api/closing-check", { method: "POST", body: { allGood, date: dashboard.date } }));
-  const show = isToday || dashboard.mistakesThisWeek.length > 0;
-  if (!show) return null;
-
+// This week's mistakes, by type.
+function MistakesThisWeek({ dashboard }: { dashboard: Dashboard }) {
+  if (dashboard.mistakesThisWeek.length === 0) return null;
   return (
     <>
-      {dashboard.mistakesThisWeek.length > 0 && (
-        <>
-          <span className="mm-label">Mistakes this week</span>
-          <div className="mm-card" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 12 }}>
-            {dashboard.mistakesThisWeek.map((m) => (
-              <Pill key={m.mistakeTypeId} tone="bad">
-                {m.label} × {m.count}
-              </Pill>
-            ))}
-          </div>
-        </>
-      )}
-
-      {isToday && (
-        <>
-          <span className="mm-label">Closing check</span>
-          <div className="mm-card" style={{ padding: 14, gap: 10 }}>
-            {dashboard.closingCheckDone ? (
-              <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 800, color: "var(--ok)" }}>
-                <CheckIcon size={18} strokeWidth={3} /> Done for today. Streaks are up to date.
-              </span>
-            ) : (
-              <>
-                <span style={{ fontSize: 15 }}>Any mistakes today? Log them with the red flag first. Streaks only count checked days.</span>
-                <div className="mm-btn-row">
-                  <button type="button" className="mm-btn-primary" style={{ flex: 1 }} disabled={!!busy} onClick={() => close(true)}>
-                    {busy === "good" ? "Saving…" : "All good today"}
-                  </button>
-                  <button type="button" className="mm-btn-outline" style={{ flex: 1 }} disabled={!!busy} onClick={() => close(false)}>
-                    {busy === "bad" ? "Saving…" : "Had mistakes"}
-                  </button>
-                </div>
-              </>
-            )}
-            <ErrorBox error={error} />
-          </div>
-        </>
-      )}
+      <span className="mm-label">Mistakes this week</span>
+      <div className="mm-card" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 12 }}>
+        {dashboard.mistakesThisWeek.map((m) => (
+          <Pill key={m.mistakeTypeId} tone="bad">
+            {m.label} × {m.count}
+          </Pill>
+        ))}
+      </div>
     </>
+  );
+}
+
+// End-of-day check as a slim reminder; it disappears once answered, so it never takes up a whole card.
+function ClosingReminder({ date }: { date: string }) {
+  const { api } = useOwner();
+  const { busy, error, run } = useAction();
+  const close = (allGood: boolean) => run(allGood ? "good" : "bad", () => api("/api/closing-check", { method: "POST", body: { allGood, date } }));
+  return (
+    <div className="mm-reminder" role="status">
+      <ClockIcon size={18} />
+      <span style={{ flex: 1 }}>
+        <b>Closing check:</b> any mistakes today? Log them with the red flag first.
+      </span>
+      <span className="mm-reminder-actions">
+        <button type="button" className="mm-reminder-btn primary" disabled={!!busy} onClick={() => close(true)}>
+          {busy === "good" ? "Saving…" : "All good"}
+        </button>
+        <button type="button" className="mm-reminder-btn" disabled={!!busy} onClick={() => close(false)}>
+          {busy === "bad" ? "Saving…" : "Had mistakes"}
+        </button>
+      </span>
+      {error && <span style={{ flexBasis: "100%" }} className="mm-error">{error}</span>}
+    </div>
   );
 }
 
