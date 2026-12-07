@@ -64,3 +64,15 @@ export async function patchWorker(id: string, patch: Partial<Omit<Worker, "id">>
   if (!updated) throw notFound("Worker");
   return updated;
 }
+
+// Hard delete, with the worker's briefings, mistakes and feedback, so the dashboard
+// never shows rows for someone who no longer exists. Their /b/<token> links stop working.
+// For a worker who has left but whose history should stay, PATCH { active: false } instead.
+export async function deleteWorker(id: string): Promise<{ deleted: true }> {
+  await requireWorker(id);
+  for (const c of ["briefings", "mistakes", "feedback"] as const) {
+    for (const item of await store.find(c, (x) => x.workerId === id)) await store.remove(c, item.id);
+  }
+  await store.remove("workers", id);
+  return { deleted: true };
+}

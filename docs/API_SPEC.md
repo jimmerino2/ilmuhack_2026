@@ -132,6 +132,7 @@ interface FeedbackDraft {
 | P0 | GET | `/api/workers` | – | `Worker[]` with `streak` and `todayBriefing` status added |
 | P0 | POST | `/api/workers` | `{ name, phone, language, startDate? }` | `Worker` |
 | P0 | PATCH | `/api/workers/:id` | partial `Worker` | `Worker` |
+| P1 | DELETE | `/api/workers/:id` | – | `{ deleted: true }`. Also deletes the worker's briefings, mistakes and feedback. To keep history, PATCH `{ active: false }` instead |
 
 ### 4.3 Lessons (owner)
 | P | Method | Path | Body / query | Returns |

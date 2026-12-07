@@ -45,6 +45,7 @@ curl -H "$O" $B/workers                                 # P0 with streak + today
 curl -X POST -H "$O" -H "$J" $B/workers \
   -d '{"name":"Ali","phone":"60123456789","language":"bn"}'            # P0
 curl -X PATCH -H "$O" -H "$J" $B/workers/w_ali -d '{"optedIn":true}'   # P0
+curl -X DELETE -H "$O" $B/workers/WORKER_ID             # P1 also deletes their briefings, mistakes, feedback
 ```
 
 ### Lessons (owner)
