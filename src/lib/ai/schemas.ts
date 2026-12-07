@@ -10,15 +10,33 @@ export const StepTextSchema = z
   .min(1)
   .refine((s) => words(s) <= 10, "step has more than 10 words");
 
-export const LessonDraftSchema = z
-  .object({
-    title: z.string().min(1),
-    category: CategorySchema,
-    steps: z.array(z.object({ text: StepTextSchema, icon: z.string().optional() })).min(1).max(12),
-    questions_for_owner: z.array(z.string()).default([]),
-  })
-  .transform(({ questions_for_owner, ...rest }) => ({ ...rest, questionsForOwner: questions_for_owner }));
-export type LessonDraft = z.infer<typeof LessonDraftSchema>;
+// Lesson text is always English (the translation source); `*_zh` is the owner's Chinese copy.
+const StepDraftSchema = z.object({ text: StepTextSchema, icon: z.string().optional(), text_zh: z.string().min(1).optional() });
+const LessonDraftBase = z.object({
+  title: z.string().min(1),
+  title_zh: z.string().min(1).optional(),
+  category: CategorySchema,
+  steps: z.array(StepDraftSchema).min(1).max(12),
+  questions_for_owner: z.array(z.string()).default([]),
+  source_lang: z.string().optional(), // language of the owner's instruction, as the model saw it
+});
+
+const toDraft = ({ title_zh, steps, questions_for_owner, source_lang, ...rest }: z.infer<typeof LessonDraftBase>) => ({
+  ...rest,
+  ...(title_zh && { titleZh: title_zh }),
+  steps: steps.map(({ text_zh, ...s }) => ({ ...s, ...(text_zh && { textZh: text_zh }) })),
+  questionsForOwner: questions_for_owner,
+  ...(source_lang && { sourceLang: source_lang }),
+});
+
+export const LessonDraftSchema = LessonDraftBase.transform(toDraft);
+export type LessonDraft = Omit<z.infer<typeof LessonDraftSchema>, "sourceLang"> & { sourceLang?: string };
+
+// buildLesson: the Chinese copy is required.
+export const BuildLessonSchema = LessonDraftBase.extend({
+  title_zh: z.string().min(1),
+  steps: z.array(StepDraftSchema.extend({ text_zh: z.string().min(1) })).min(1).max(12),
+}).transform(toDraft);
 
 export const MistakeDraftSchema = z.object({
   workerId: z.string().nullable(),
@@ -40,10 +58,5 @@ export const MenuItemsSchema = z.object({
   ),
 });
 export type MenuItemsDraft = z.infer<typeof MenuItemsSchema>["items"];
-
-export const ProfileDraftSchema = z.object({
-  profile: z.record(z.string(), z.unknown()),
-  questions_for_owner: z.array(z.string()).default([]),
-});
 
 export const FeedbackSchema = z.object({ textSrc: z.string().min(1) });

@@ -14,23 +14,26 @@ export interface GroundingFlag {
 const NUMBER = /\d+(?:[.:]\d+)?/g;
 const HAN = /[\p{Script=Han}]+/gu;
 
+// Numbers (by value; times as text) and Chinese runs in `text` that don't appear in `sources`.
+export function ungroundedTerms(text: string, sources: string): { term: string; kind: "number" | "chinese" }[] {
+  const norm = (n: string) => (n.includes(":") ? n : String(parseFloat(n)));
+  const sourceNumbers = new Set((sources.match(NUMBER) ?? []).map(norm));
+  const out: { term: string; kind: "number" | "chinese" }[] = [];
+  for (const m of text.match(NUMBER) ?? []) if (!sourceNumbers.has(norm(m))) out.push({ term: m, kind: "number" });
+  for (const m of text.match(HAN) ?? []) if (!sources.includes(m)) out.push({ term: m, kind: "chinese" });
+  return out;
+}
+
 export function groundingFlags(
   lesson: { title: string; steps: { text: string }[] },
   instruction: string,
   profile?: StallFile,
 ): GroundingFlag[] {
+  // Numbers compare by value, so "RM 8.50" matches 8.5 in stall.json. Chinese is a substring
+  // match, so "滑雞" is grounded by "怡保滑雞飯" on the menu.
   const sources = `${instruction}\n${profileText(profile)}`;
-  // Compare numbers by value, so "RM 8.50" in a step matches 8.5 in stall.json. Times stay as text.
-  const norm = (n: string) => (n.includes(":") ? n : String(parseFloat(n)));
-  const sourceNumbers = new Set((sources.match(NUMBER) ?? []).map(norm));
-  const flags: GroundingFlag[] = [];
   const parts: [string, string][] = [["title", lesson.title], ...lesson.steps.map((s, i): [string, string] => [`step ${i + 1}`, s.text])];
-  for (const [where, text] of parts) {
-    for (const m of text.match(NUMBER) ?? []) if (!sourceNumbers.has(norm(m))) flags.push({ where, term: m, kind: "number" });
-    // Substring match, so "滑雞" is grounded by "怡保滑雞飯" on the menu.
-    for (const m of text.match(HAN) ?? []) if (!sources.includes(m)) flags.push({ where, term: m, kind: "chinese" });
-  }
-  return flags;
+  return parts.flatMap(([where, text]) => ungroundedTerms(text, sources).map((t) => ({ where, ...t })));
 }
 
 // Turned into owner questions on the draft, so nothing ungrounded is published unnoticed.

@@ -1,12 +1,16 @@
 // End-to-end check of the AI layer with whatever keys are set (missing ones = mock).
 //   pnpm ai-check
-// Cost per run with real keys: ~5 LLM calls (+1 vision if docs/menu.jpg exists) and up to 4 TTS
-// clips, all with short inputs. Writes MP3s and report.json to ./tmp-audio (gitignored).
+// Cost per run with real keys: ~9 LLM calls (+1 vision if MENU_IMAGE or docs/menu.jpg exists),
+// all with short inputs; TTS only if a TTS key is set. Writes MP3s and report.json to ./tmp-audio (gitignored).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { buildLesson } from "@/lib/ai/buildLesson";
+import { buildStarterLessons } from "@/lib/ai/buildStarterLessons";
+import { draftFeedback } from "@/lib/ai/draftFeedback";
+import { draftProfile } from "@/lib/ai/draftProfile";
 import { missingTerms } from "@/lib/ai/dishNames";
-import { groundingFlags } from "@/lib/ai/grounding";
+import { groundingFlags, ungroundedTerms } from "@/lib/ai/grounding";
+import { profileText } from "@/lib/ai/prompts";
 import { parseMistake } from "@/lib/ai/parseMistake";
 import { aiStats, isMock, model, visionModel } from "@/lib/ai/provider";
 import { readMenu } from "@/lib/ai/readMenu";
@@ -19,6 +23,9 @@ const INSTRUCTION =
   "Every customer gets a blue numbered cup. Clip the same number on their plate. Also clip the price on the plate. " +
   "Serve the plate to the cup with the same number. Collect the price on the clip.";
 const LANGS: Lang[] = ["bn", "ne", "ms"];
+// The same cup-and-clip rule, as a Chinese-speaking owner would write it (Traditional, like the menu).
+const INSTRUCTION_ZH = "每位客人都拿一個藍色號碼杯。把同一個號碼夾在他的盤子上。價錢也夾在盤子上。把盤子送到同號碼的杯子那裡。按夾子上的價錢收錢。";
+const HAN_SHARE = (t: string) => (t.match(/\p{Script=Han}/gu)?.length ?? 0) / Math.max(1, t.replace(/\s/g, "").length);
 const OUT = path.join(process.cwd(), "tmp-audio");
 
 const results: { check: string; pass: boolean; detail: string }[] = [];
@@ -91,16 +98,77 @@ async function main() {
     }
   }
 
-  // (e) menu photo
-  const menuPath = path.join(process.cwd(), "docs", "menu.jpg");
+  // (e) menu photo: MENU_IMAGE (jpg/png) or docs/menu.jpg. Compared item by item with stall.json.
+  const menuPath = process.env.MENU_IMAGE || path.join(process.cwd(), "docs", "menu.jpg");
+  let menuItems: Awaited<ReturnType<typeof readMenu>> | undefined;
   if (existsSync(menuPath)) {
-    const items = await step("readMenu", () => readMenu(readFileSync(menuPath).toString("base64"), "image/jpeg"));
-    if (items) record("readMenu", items.length > 0, `${items.length} items, first: ${JSON.stringify(items[0])}`);
+    const mime = menuPath.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+    menuItems = await step("readMenu", () => readMenu(readFileSync(menuPath).toString("base64"), mime));
+    if (menuItems) {
+      const wrong: string[] = [];
+      for (const want of stallFile.menu) {
+        const got = menuItems.find((i) => i.no === want.no);
+        if (!got) { wrong.push(`#${want.no} missing`); continue; }
+        if (got.nameZh !== want.nameZh) wrong.push(`#${want.no} nameZh "${got.nameZh}" != "${want.nameZh}"`);
+        if (got.nameEn !== want.nameEn) wrong.push(`#${want.no} nameEn "${got.nameEn}" != "${want.nameEn}"`);
+        const priceOf = (m: { price?: number; sizes?: Record<string, number>; range?: { min: number; max: number } }) =>
+          JSON.stringify(m.price ?? m.sizes ?? m.range ?? null);
+        if (priceOf(got) !== priceOf(want)) wrong.push(`#${want.no} price ${priceOf(got)} != ${priceOf(want)}`);
+      }
+      const extra = menuItems.filter((i) => !stallFile.menu.some((m) => m.no === i.no)).map((i) => `#${i.no} not on the menu`);
+      record("readMenu", wrong.length + extra.length === 0, `${menuItems.length} items read; ${[...wrong, ...extra].join("; ") || "all 14 match stall.json (names + prices)"}`);
+    }
   } else {
-    console.log("SKIP readMenu: docs/menu.jpg not found");
+    console.log(`SKIP readMenu: ${path.relative(process.cwd(), menuPath)} not found (set MENU_IMAGE)`);
   }
 
-  const report = { at: new Date().toISOString(), modes, results, grounding: flags, stats: aiStats(), lesson, translations, parsed };
+  // (f) Chinese instruction: steps must come back in English, with the Chinese copy and sourceLang zh
+  const zh = await step("buildLesson (zh)", () => buildLesson(INSTRUCTION_ZH, stallFile, { category: "serving" }));
+  if (zh) {
+    console.log(JSON.stringify(zh, null, 2));
+    const notEnglish = [zh.title, ...zh.steps.map((s) => s.text)].filter((t) => HAN_SHARE(t) > 0.3);
+    record("buildLesson (zh) English steps", notEnglish.length === 0, notEnglish.length ? `Chinese left in: ${notEnglish}` : `${zh.steps.length} English steps`);
+    const noZh = zh.steps.filter((s) => !s.textZh).length + (zh.titleZh ? 0 : 1);
+    record("buildLesson (zh) Chinese copy", noZh === 0, noZh ? `${noZh} items without text_zh` : "title + every step have text_zh");
+    record("buildLesson (zh) sourceLang", zh.sourceLang === "zh", `sourceLang=${zh.sourceLang}`);
+    const f = groundingFlags(zh, INSTRUCTION_ZH, stallFile);
+    record("grounding (zh)", f.length === 0, f.length ? f.map((x) => `${x.where} "${x.term}"`).join("; ") : "nothing outside the instruction or profile");
+  }
+
+  // (g) onboarding profile from short answers (facts taken from the Stall Profile) + the menu
+  const answers = [
+    { q: "Where is your stall?", a: "Inside Restoran Puchong Meet You (遇見茶餐室), Puchong, Selangor." },
+    { q: "What do your staff do?", a: "Prep (washing and cutting vegetables, poultry), serving, washing and cleaning." },
+    { q: "How do customers pay?", a: "Mostly Touch 'n Go eWallet QR. A soundbox announces each payment." },
+  ];
+  const prof = await step("draftProfile", () => draftProfile(answers, stallFile.menu));
+  if (prof) {
+    console.log(JSON.stringify(prof, null, 2));
+    const sources = `${JSON.stringify(answers)}\n${JSON.stringify(stallFile.menu)}\n${profileText(stallFile)}`;
+    const u = ungroundedTerms(JSON.stringify(prof.profile), sources);
+    record("draftProfile schema", true, "matches the PUT /api/stall/profile schema");
+    record("grounding (profile)", u.length === 0, u.length ? u.map((x) => `"${x.term}"`).join(", ") : `nothing outside answers/menu/profile; ${prof.questionsForOwner.length} questions for the owner`);
+  }
+
+  // (h) starter track from the profile
+  const starters = await step("buildStarterLessons", () => buildStarterLessons(stallFile, 6));
+  if (starters) {
+    for (const [i, l] of starters.entries()) console.log(`  starter ${i + 1}: [${l.category}] ${l.title} / ${l.titleZh ?? "-"} (${l.steps.length} steps, ${l.questionsForOwner.length} questions)\n${l.steps.map((s) => `      - ${s.text}`).join("\n")}`);
+    const flags = starters.flatMap((l, i) => groundingFlags(l, "", stallFile).map((f) => `lesson ${i + 1} ${f.where} "${f.term}"`));
+    record("buildStarterLessons", starters.length > 0 && starters.length <= 6, `${starters.length} drafts; Chinese copy on ${starters.filter((l) => l.titleZh).length}`);
+    record("grounding (starters)", flags.length === 0, flags.join("; ") || "nothing outside the profile");
+  }
+
+  // (i) feedback from a worker's log
+  const log = [{ mistakeTypeId: "wrong_customer", date: "2026-12-05", note: "Cup 12's plate went to the wrong table." }];
+  const fb = await step("draftFeedback", () => draftFeedback({ name: "Ali" }, log, 2, mistakeTypes));
+  if (fb) {
+    console.log(`  feedback: ${fb.textSrc}`);
+    const u = ungroundedTerms(fb.textSrc, `${JSON.stringify(log)} streak 2 ${JSON.stringify(mistakeTypes)}`);
+    record("grounding (feedback)", u.length === 0, u.length ? u.map((x) => `"${x.term}"`).join(", ") : "only the log's facts");
+  }
+
+  const report = { at: new Date().toISOString(), modes, results, grounding: flags, stats: aiStats(), lesson, translations, parsed, menuItems, zh, prof, starters, fb };
   writeFileSync(path.join(OUT, "report.json"), JSON.stringify(report, null, 2));
   console.log("stats:", JSON.stringify(aiStats()));
   const failed = results.filter((r) => !r.pass).length;

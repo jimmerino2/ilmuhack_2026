@@ -293,3 +293,67 @@ Latency this run: buildLesson 1.73 s (2,013 in / 222 out tokens), translateSteps
 - Tests: fake translator, where the first generate translates and saves and the second makes 0 calls. Also
   the English fallback on failure, no calls in mock mode, translateLessonTo skip/force/failure, mock-tag healing,
   and deep-merge guards. 132 tests in total.
+
+## Chinese source language + real-model check of the remaining AI functions (7 Dec 2026, evening)
+
+Neither task had been requested earlier in this session. Both are done now.
+
+### buildLesson: English steps + Chinese copy + sourceLang (decisions)
+- **`title` and `steps[].text` are always English**, whatever language the owner wrote in. English is the
+  source every worker translation is made from, and `speak` tags untranslated text `en-US`. A Chinese step
+  in `text` would break both.
+- **The same call returns the owner's Traditional Chinese copy** (`title_zh`, `text_zh` →
+  `titleTranslations.zh`, `steps[].translations.zh`), so the owner (who reads Chinese) can review the draft
+  without an extra call. Lazy translation then finds zh present and doesn't redo it.
+- **`sourceLang` is stored on the lesson** (the model's `source_lang` if it's one of our codes; otherwise a
+  check for Han characters, over 30% → zh, else en).
+- **Checks that trigger the one retry:** Chinese left in the English text (over 30% Han), or a dish name lost
+  in `text_zh`. If the Chinese copy still lacks a dish name after the retry, that copy is dropped (the English
+  stays). The owner never sees a wrong dish name.
+- `reviseLesson` and `buildStarterLessons` also return the Chinese copy (optional there), with the same drop rule.
+- The Chinese cup-and-clip instruction didn't exist before; I wrote it from the English one in
+  Traditional characters: 每位客人都拿一個藍色號碼杯。把同一個號碼夾在他的盤子上。價錢也夾在盤子上。把盤子送到同號碼的杯子那裡。按夾子上的價錢收錢。
+- **draftProfile output is now validated with the same zod schema as `PUT /api/stall/profile`.**
+  Before, it accepted any object, so a draft could fail to save. The prompt spells out the shape and says to
+  use ""/[] for unknowns.
+- Mock mode can't translate: a Chinese instruction gives `[en] …` placeholder steps with the original as zh.
+- Tests: fake-LLM tests for the zh path (English + zh + sourceLang, retry on Chinese steps, missing text_zh
+  → retry, dish-name drop, source_lang fallback, mock), and generateLesson storing zh + sourceLang. 140 tests.
+
+### Real-model run (`pnpm ai-check`, gateway model gemini-3.1-flash-lite-preview): ALL PASSED
+| Function | Latency | Tokens in/out | Result |
+|---|---|---|---|
+| buildLesson (en) | 2.22 s | 2,132 / 290 | 5 steps ≤ 10 words, grounded |
+| buildLesson (zh) | 1.56 s | 2,142 / 305 | 5 **English** steps + zh copy on title and every step, sourceLang `zh`, 0 questions, grounded |
+| translateSteps ×3 | 1.52 s avg | 6,045 / 516 | dish names kept in bn/ne/ms |
+| parseMistake | 1.73 s | 2,178 / 56 | Ali, wrong_customer |
+| readMenu | 2.83 s | 3,006 / 800 | **14/14 items exact** (zh + en names, prices, S/M/B sizes, ranges) |
+| draftProfile | 2.20 s | 2,628 / 538 | valid schema; 8 owner questions |
+| buildStarterLessons | 8.86 s | 2,010 / 1,152 | 6 drafts, all with zh copy; 2 questions |
+| draftFeedback | 1.52 s | 1,925 / 150 | grounded in the log |
+
+**readMenu caveat:** there is still no photo of the real menu. The image was a clean synthetic render of
+`stall.json` (made with macOS `qlmanage`, not committed), so the score says nothing about a real photo
+with glare or handwriting. Use `MENU_IMAGE=<photo> pnpm ai-check` once a photo exists.
+
+### Grounding, line by line
+- **zh lesson:** "Give each customer a blue numbered cup / Attach the matching number clip to the plate /
+  Attach the price clip to the plate / Deliver the plate to the matching cup number / Collect payment based
+  on the price clip" are all from the instruction. The Chinese copy matches. No questions (none needed). Nothing invented.
+- **draftProfile:** every value is from the answers, the menu or the existing profile. Location, payment and
+  operations came from the answers; hours (both ⚠ options, `needsConfirm: true`), name and tagline came from
+  the existing profile, which every prompt includes. Unknowns were left empty and asked about.
+  - Weak spot: it left `services`, `contact` and `ownerLanguages` empty and asked about them, although the
+    profile in the prompt has them. It only used the answers for those. That's safe, but more questions than needed.
+  - It also copied the open questions into both `openQuestions` and `questionsForOwner`.
+- **Starter lessons:** nothing invented. Hygiene kit, prep duties, serving system, look-alikes, payment and
+  cleaning are all profile facts. Owner questions ("When should staff arrive to prep?", "How to tell dishes
+  #3–#5 apart?") are real open items.
+  - Weak spots: the hygiene lesson omits the profile's phone rule.
+  - "Place numbered cup on tray" is an inference: the profile doesn't mention a tray. It's a small wording
+    invention the numeric/Chinese check can't catch; the owner reviews drafts.
+  - The look-alike steps say "smooth chicken" instead of the menu's "滑雞 Sliced Chicken" pairing. They keep
+    the Chinese names but not the English menu names.
+- **draftFeedback:** "doing a great job keeping up your streak these past two days. Please double-check the
+  blue numbered cups and clips to ensure every plate reaches the correct table." The streak (2) and mistake
+  (wrong customer) are from the log; the cup/clip tip is the profile's serving system. Grounded.

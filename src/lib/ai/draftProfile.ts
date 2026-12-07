@@ -1,13 +1,22 @@
 import { z } from "zod";
+import { profileSchema } from "../schemas";
 import { stallFile } from "../static";
 import type { MenuItem, StallProfile } from "@/types";
 import { chatJson, isMock } from "./provider";
 import { systemPrompt } from "./prompts";
-import { ProfileDraftSchema } from "./schemas";
 
 const TASK = `Build a Stall Profile JSON from the owner's answers and menu, using the same keys as the example profile
 (name, tagline, location, mealsServed, hours, services, payment, contact, ownerLanguages, operations, trainingHotspots, openQuestions).
-Return JSON: {"profile": {...}, "questions_for_owner": string[]}. Missing facts go in questions_for_owner.`;
+Use exactly this shape for "profile":
+{"name": {"en", "zh"}, "tagline": {"zh", "en"}, "location": string, "mealsServed": string[],
+ "hours": {"needsConfirm": boolean, "options": [{"open": "HH:MM", "close": "HH:MM", "source": string}]},
+ "services": string[], "payment": string, "contact": string, "ownerLanguages": string[],
+ "operations": string[], "trainingHotspots": string[], "openQuestions": string[]}
+Use "" or [] for anything the answers and menu don't say, and ask about it in questions_for_owner.
+Return JSON: {"profile": {...}, "questions_for_owner": string[]}.`;
+
+// Validated with the same schema PUT /api/stall/profile uses, so a draft can always be saved.
+const DraftSchema = z.object({ profile: profileSchema, questions_for_owner: z.array(z.string()).default([]) });
 
 // P2: POST /api/onboarding/profile. §5 has no named function for it, so it lives in its own file.
 export async function draftProfile(
@@ -24,8 +33,7 @@ export async function draftProfile(
     label: "draftProfile",
     system: systemPrompt(TASK),
     user: `Answers: ${JSON.stringify(answers)}\nMenu: ${JSON.stringify(menu as MenuItem[])}`,
-    schema: ProfileDraftSchema,
+    schema: DraftSchema,
   });
-  const profile = z.custom<StallProfile>((v) => typeof v === "object" && v !== null).parse(out.profile);
-  return { profile, questionsForOwner: out.questions_for_owner };
+  return { profile: out.profile as StallProfile, questionsForOwner: out.questions_for_owner };
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { StallFile } from "@/types";
 import { stallFile, starterLessons } from "../static";
-import { withGroundingQuestions } from "./buildLesson";
+import { keepSafeZh, withGroundingQuestions } from "./buildLesson";
 import { chatJson, isMock } from "./provider";
 import { systemPrompt } from "./prompts";
 import { LessonDraftSchema, type LessonDraft } from "./schemas";
@@ -9,8 +9,9 @@ import { LessonDraftSchema, type LessonDraft } from "./schemas";
 const TASK = (n: number) => `Write the new-worker starter track: up to ${n} short lessons, in the order a new worker
 should learn them, covering only duties named in the Stall Profile (e.g. hygiene kit, serving system,
 look-alike dishes, prep, cleaning, payment). One topic per lesson.
-Return JSON: {"lessons": [{"title": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
-"steps": [{"text": string, "icon": one emoji}], "questions_for_owner": string[]}]}`;
+Write title and text in English; title_zh and text_zh are the same in Traditional Chinese (as on the menu) for the owner.
+Return JSON: {"lessons": [{"title": string, "title_zh": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
+"steps": [{"text": string, "text_zh": string, "icon": one emoji}], "questions_for_owner": string[]}]}`;
 
 // POST /api/onboarding/starter-lessons. Drafts only: the owner reviews and publishes each one.
 export async function buildStarterLessons(profile: StallFile = stallFile, count = 6): Promise<LessonDraft[]> {
@@ -29,5 +30,5 @@ export async function buildStarterLessons(profile: StallFile = stallFile, count 
     user: `Write up to ${count} starter lessons from the Stall Profile.`,
     schema: z.object({ lessons: z.array(LessonDraftSchema).min(1) }),
   });
-  return out.lessons.slice(0, count).map((d) => withGroundingQuestions(d, "", profile));
+  return out.lessons.slice(0, count).map((d) => withGroundingQuestions(keepSafeZh(d), "", profile));
 }

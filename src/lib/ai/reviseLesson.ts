@@ -1,6 +1,6 @@
 import type { Lesson, StallFile } from "@/types";
 import { stallFile } from "../static";
-import { withGroundingQuestions } from "./buildLesson";
+import { keepSafeZh, withGroundingQuestions } from "./buildLesson";
 import { chatJson, isMock } from "./provider";
 import { systemPrompt } from "./prompts";
 import { LessonDraftSchema, type LessonDraft } from "./schemas";
@@ -12,8 +12,9 @@ export interface OwnerAnswer {
 
 const TASK = `You wrote a draft lesson and asked the owner questions. Rewrite the lesson using the owner's answers.
 Use the answers as facts. Keep everything else that is still correct. Ask only questions that are still open.
-Return JSON: {"title": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
-"steps": [{"text": string, "icon": one emoji}], "questions_for_owner": string[]}`;
+Write title and text in English; title_zh and text_zh are the same in Traditional Chinese (as on the menu) for the owner.
+Return JSON: {"title": string, "title_zh": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
+"steps": [{"text": string, "text_zh": string, "icon": one emoji}], "questions_for_owner": string[]}`;
 
 // The facts the regenerated lesson may use: the original instruction plus the answers.
 export const instructionWithAnswers = (sourceText: string, answers: OwnerAnswer[]): string =>
@@ -45,5 +46,5 @@ export async function reviseLesson(lesson: Lesson, answers: OwnerAnswer[], profi
     }),
     schema: LessonDraftSchema,
   });
-  return withGroundingQuestions(draft, instructionWithAnswers(lesson.sourceText, answers), profile);
+  return withGroundingQuestions(keepSafeZh(draft), instructionWithAnswers(lesson.sourceText, answers), profile);
 }

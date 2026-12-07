@@ -88,6 +88,7 @@ interface Lesson {
   titleTranslations: Partial<Record<Lang, string>>;
   category: "hygiene" | "serving" | "prep" | "cleaning" | "pricing" | "other";
   sourceText: string;
+  sourceLang?: Lang;                             // language the owner wrote sourceText in; title/steps are always English
   status: "draft" | "published";
   isStarter: boolean; starterOrder?: number;     // 1..7 for the new-worker track
   mistakeTypeId?: string;                        // which mistake this lesson fixes
@@ -158,7 +159,7 @@ interface FeedbackDraft {
 |---|---|---|---|---|
 | P0 | GET | `/api/lessons` | `?status=draft\|published` | `Lesson[]`, sorted by `starterOrder` ascending (starter lessons first), then `createdAt` ascending |
 | P0 | GET | `/api/lessons/:id` | `?lang=bn` | `Lesson` with title and steps in `lang` if given (else the source text), plus `speak: { text, lang }` on the title and on every step (BCP-47, see the worker view) |
-| P0 | POST | `/api/lessons/generate` | `{ text, category?, mistakeTypeId? }` **or** multipart `audio` | draft `Lesson` + `questionsForOwner` |
+| P0 | POST | `/api/lessons/generate` | `{ text, category?, mistakeTypeId? }` **or** multipart `audio` | draft `Lesson` + `questionsForOwner`. `text` may be in any language. `title` and `steps[].text` are always **English** (the source for every worker translation). The owner's Chinese copy comes from the same call (`titleTranslations.zh`, `steps[].translations.zh`), and `sourceLang` records the instruction's language |
 | P0 | PATCH | `/api/lessons/:id` | `{ title?, steps?, category?, mistakeTypeId? }` | `Lesson` |
 | P0 | POST | `/api/lessons/:id/publish` | – | translates into every active worker language → `status: "published"` |
 | P1 | DELETE | `/api/lessons/:id` | – | `{ deleted: true }` |

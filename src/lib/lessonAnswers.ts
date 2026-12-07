@@ -23,14 +23,14 @@ export function mergeAnsweredLesson(lesson: Lesson, answers: OwnerAnswer[], draf
   const titleChanged = draft.title !== lesson.title;
   return {
     title: draft.title,
-    titleTranslations: titleChanged ? {} : lesson.titleTranslations,
+    titleTranslations: titleChanged ? (draft.titleZh ? { zh: draft.titleZh } : {}) : lesson.titleTranslations,
     // A translation survives only for a step whose text is unchanged at the same position.
     steps: draft.steps.map((s, i) => ({
       stepNo: i + 1,
       text: s.text,
       icon: s.icon,
       ...(lesson.steps[i]?.text === s.text && lesson.steps[i].imageUrl ? { imageUrl: lesson.steps[i].imageUrl } : {}),
-      translations: lesson.steps[i]?.text === s.text ? lesson.steps[i].translations : {},
+      translations: lesson.steps[i]?.text === s.text ? lesson.steps[i].translations : s.textZh ? { zh: s.textZh } : {},
     })),
     questionsForOwner,
     // Keep the answers in the source, so a later regeneration still has these facts.

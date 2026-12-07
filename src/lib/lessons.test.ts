@@ -51,3 +51,20 @@ describe("compareLessons", () => {
     expect(ids).toEqual([...ids].sort((a, b) => a! - b!));
   });
 });
+
+describe("generateLesson stores the Chinese copy and sourceLang", () => {
+  it("mock, Chinese instruction", async () => {
+    const { generateLesson } = await import("./lessons");
+    const l = await generateLesson("每位客人都拿一個藍色號碼杯。把同一個號碼夾在他的盤子上。");
+    expect(l.sourceLang).toBe("zh");
+    expect(l.steps[0].translations.zh).toBe("每位客人都拿一個藍色號碼杯");
+    expect(l.titleTranslations.zh).toBe("每位客人都拿一個藍色號碼杯");
+    expect(l.status).toBe("draft");
+  });
+  it("mock, English instruction", async () => {
+    const { generateLesson } = await import("./lessons");
+    const l = await generateLesson("Wipe the table. Put the cup back.");
+    expect(l.sourceLang).toBe("en");
+    expect(l.steps[0].text).toBe("Wipe the table");
+  });
+});

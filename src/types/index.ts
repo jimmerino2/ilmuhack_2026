@@ -37,6 +37,7 @@ export interface Lesson {
   titleTranslations: Translations;
   category: LessonCategory;
   sourceText: string;
+  sourceLang?: Lang; // language the owner wrote sourceText in; title/steps are always English
   status: "draft" | "published";
   isStarter: boolean;
   starterOrder?: number; // 1..7 for the new-worker track

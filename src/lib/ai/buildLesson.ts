@@ -1,67 +1,116 @@
-import type { LessonCategory, StallFile } from "@/types";
-import { stallFile } from "../static";
+import type { Lang, LessonCategory, StallFile } from "@/types";
+import { languages, stallFile } from "../static";
 import { isMock, chatJson } from "./provider";
 import { systemPrompt } from "./prompts";
-import { LessonDraftSchema, type LessonDraft } from "./schemas";
+import { BuildLessonSchema, type LessonDraft } from "./schemas";
 import { flagsAsQuestions, groundingFlags } from "./grounding";
+import { missingTerms } from "./dishNames";
 
+// Steps are always written in English: it's the source every worker translation is made from,
+// and `speak` assumes untranslated text is English. The owner reads Chinese, so the model also
+// returns a Traditional Chinese copy (stored as translations.zh). sourceLang records the language
+// the owner actually wrote the instruction in.
 const TASK = `You turn the owner's instruction into ONE short training lesson for foreign kitchen/serving staff.
-Return JSON: {"title": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
-"steps": [{"text": string, "icon": one emoji}], "questions_for_owner": string[]}
+The instruction may be in English, Chinese, Malay or a mix.
+Write "title" and every step "text" in ENGLISH, whatever language the instruction is in.
+Also write the same title and steps in Traditional Chinese (as on the menu) for the owner: "title_zh", "text_zh".
+"source_lang": the language the instruction is written in, one of: ${languages.map((l) => l.code).join(", ")}.
+Return JSON: {"title": string, "title_zh": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
+"steps": [{"text": string, "text_zh": string, "icon": one emoji}], "questions_for_owner": string[], "source_lang": string}
 Ask in questions_for_owner only about facts the lesson needs that are NOT already in the Stall Profile
 or the instruction (e.g. the profile already says staff tell the owner cash or e-wallet: don't ask that).`;
+
+const HAN = /\p{Script=Han}/gu;
+const hanShare = (s: string) => (s.match(HAN)?.length ?? 0) / Math.max(1, s.replace(/\s/g, "").length);
+
+// Cheap fallback when the model's source_lang is missing or not one of ours.
+export function detectSourceLang(text: string): Lang {
+  return hanShare(text) > 0.3 ? "zh" : "en";
+}
+
+const LANG_CODES = new Set<string>(languages.map((l) => l.code));
+const asLang = (v: string | undefined, instruction: string): Lang =>
+  v && LANG_CODES.has(v.toLowerCase()) ? (v.toLowerCase() as Lang) : detectSourceLang(instruction);
+
+// Problems that justify the one retry: Chinese left in the English text (beyond dish names),
+// or a dish name missing from the Chinese copy.
+export function lessonLanguageProblems(d: LessonDraft): string | null {
+  const notEnglish = [d.title, ...d.steps.map((s) => s.text)].filter((t) => hanShare(t) > 0.3);
+  if (notEnglish.length) return `"title" and "text" must be English: ${notEnglish.map((t) => `"${t}"`).join(", ")}`;
+  const lost = d.steps.flatMap((s, i) => (s.textZh ? missingTerms(s.text, s.textZh).map((t) => `step ${i + 1}: ${t}`) : []));
+  return lost.length ? `Keep dish names exactly in text_zh: ${lost.join("; ")}` : null;
+}
+
+// Drops any Chinese copy that lost a dish name, so the owner never sees a wrong one.
+export function keepSafeZh(d: LessonDraft): LessonDraft {
+  return {
+    ...d,
+    ...(d.titleZh && missingTerms(d.title, d.titleZh).length ? { titleZh: undefined } : {}),
+    steps: d.steps.map((s) => (s.textZh && missingTerms(s.text, s.textZh).length ? { text: s.text, icon: s.icon } : s)),
+  };
+}
 
 export async function buildLesson(
   instruction: string,
   profile: StallFile = stallFile,
   hint?: { category?: LessonCategory },
-): Promise<LessonDraft> {
+): Promise<LessonDraft & { sourceLang: Lang }> {
   if (isMock()) return mockLesson(instruction, hint?.category);
   const hintLine = hint?.category ? `\nCategory (set by owner): ${hint.category}` : "";
   const raw = await chatJson({
     label: "buildLesson",
     system: systemPrompt(TASK, profile),
     user: `Owner's instruction:\n${instruction}${hintLine}`,
-    schema: LessonDraftSchema,
+    schema: BuildLessonSchema,
+    check: lessonLanguageProblems,
+    returnOnCheckFailure: true, // a dropped Chinese copy is fixable; the owner reviews the draft anyway
   });
-  const draft = hint?.category ? { ...raw, category: hint.category } : raw;
-  return withGroundingQuestions(draft, instruction, profile);
+  const draft = keepSafeZh(hint?.category ? { ...raw, category: hint.category } : raw);
+  return { ...withGroundingQuestions(draft, instruction, profile), sourceLang: asLang(raw.sourceLang, instruction) };
 }
 
 // Anything the model wrote that is not in the instruction or profile becomes an owner question.
-export function withGroundingQuestions(draft: LessonDraft, instruction: string, profile: StallFile): LessonDraft {
+// Only the English text is checked: the Chinese copy is a translation of it.
+export function withGroundingQuestions<D extends LessonDraft>(draft: D, instruction: string, profile: StallFile): D {
   const extra = flagsAsQuestions(groundingFlags(draft, instruction, profile));
   return extra.length ? { ...draft, questionsForOwner: [...draft.questionsForOwner, ...extra] } : draft;
 }
 
 const CATEGORY_WORDS: [LessonCategory, RegExp][] = [
-  ["hygiene", /mask|glove|apron|cap|hygiene|phone/i],
-  ["pricing", /price|rm\s?\d|pay|cash|wallet/i],
-  ["serving", /serve|cup|clip|plate|customer|dish/i],
-  ["prep", /prep|cut|chop|wash.*(veg|chicken)|vegetable|chicken/i],
-  ["cleaning", /clean|wash|dish/i],
+  ["hygiene", /mask|glove|apron|cap|hygiene|phone|口罩|手套|圍裙|帽/i],
+  ["pricing", /price|rm\s?\d|pay|cash|wallet|價|錢/i],
+  ["serving", /serve|cup|clip|plate|customer|dish|杯|夾|盤|客/i],
+  ["prep", /prep|cut|chop|wash.*(veg|chicken)|vegetable|chicken|切|洗菜/i],
+  ["cleaning", /clean|wash|dish|清潔|洗/i],
 ];
 
-// Mock: split the owner's text into short steps. It adds no facts of its own, and
-// always asks the owner to check, because a real model would flag missing numbers.
-function mockLesson(instruction: string, category?: LessonCategory): LessonDraft {
+// Mock: split the owner's text into short steps. It adds no facts of its own, and always asks the
+// owner to check. It can't translate, so a Chinese instruction gives "[en] …" placeholder English
+// with the original as the Chinese copy (and vice versa), the same "[xx]" tag mock translations use.
+function mockLesson(instruction: string, category?: LessonCategory): LessonDraft & { sourceLang: Lang } {
+  const sourceLang = detectSourceLang(instruction);
   const pieces = instruction
-    .split(/[.!?。\n;]+/)
+    .split(/[.!?。！？\n;；]+/)
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, 8);
-  const steps = (pieces.length ? pieces : [instruction.trim() || "New lesson"]).map((p) => ({
-    text: p.split(/\s+/).slice(0, 10).join(" "),
-    icon: "📌",
-  }));
+  const steps = (pieces.length ? pieces : [instruction.trim() || "New lesson"]).map((p) => {
+    const short = sourceLang === "zh" ? p : p.split(/\s+/).slice(0, 10).join(" ");
+    return sourceLang === "zh"
+      ? { text: `[en] ${short}`, textZh: short, icon: "📌" }
+      : { text: short, textZh: `[zh] ${short}`, icon: "📌" };
+  });
   const questionsForOwner = ["(Mock mode, no AI key) Please check the steps and add any missing time, temperature, amount or price."];
   if (/\d/.test(instruction) === false && /(hot|cold|temperature|minute|hour|how (long|much))/i.test(instruction)) {
     questionsForOwner.push("What exact time, temperature or amount should staff use?");
   }
+  const title = sourceLang === "zh" ? steps[0].text : steps[0].text.split(/\s+/).slice(0, 5).join(" ");
   return {
-    title: steps[0].text.split(/\s+/).slice(0, 5).join(" "),
+    title,
+    titleZh: sourceLang === "zh" ? steps[0].textZh : `[zh] ${title}`,
     category: category ?? CATEGORY_WORDS.find(([, re]) => re.test(instruction))?.[0] ?? "other",
     steps,
     questionsForOwner,
+    sourceLang,
   };
 }
