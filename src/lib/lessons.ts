@@ -23,12 +23,19 @@ export function seedStarters(): Promise<void> {
   return seeding;
 }
 
+// Starters first in track order (starterOrder ascending), then everything else by createdAt
+// ascending, then id so ties are stable.
+export function compareLessons(a: Lesson, b: Lesson): number {
+  const oa = a.starterOrder ?? Number.POSITIVE_INFINITY;
+  const ob = b.starterOrder ?? Number.POSITIVE_INFINITY;
+  if (oa !== ob) return oa < ob ? -1 : 1;
+  return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+}
+
 export async function listLessons(status?: Lesson["status"]): Promise<Lesson[]> {
   await seedStarters();
   const all = await store.getAll("lessons");
-  return (status ? all.filter((l) => l.status === status) : all).sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  );
+  return (status ? all.filter((l) => l.status === status) : all).sort(compareLessons);
 }
 
 export async function requireLesson(id: string): Promise<Lesson> {

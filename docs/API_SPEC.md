@@ -148,7 +148,7 @@ interface FeedbackDraft {
 ### 4.3 Lessons (owner)
 | P | Method | Path | Body / query | Returns |
 |---|---|---|---|---|
-| P0 | GET | `/api/lessons` | `?status=draft\|published` | `Lesson[]` |
+| P0 | GET | `/api/lessons` | `?status=draft\|published` | `Lesson[]`, sorted by `starterOrder` ascending (starter lessons first), then `createdAt` ascending |
 | P0 | GET | `/api/lessons/:id` | `?lang=bn` | `Lesson` (with steps in `lang` if given) |
 | P0 | POST | `/api/lessons/generate` | `{ text, category?, mistakeTypeId? }` **or** multipart `audio` | draft `Lesson` + `questionsForOwner` |
 | P0 | PATCH | `/api/lessons/:id` | `{ title?, steps?, category?, mistakeTypeId? }` | `Lesson` |
