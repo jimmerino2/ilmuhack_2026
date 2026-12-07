@@ -6,6 +6,9 @@ import { getStallFile } from "./stall";
 import { mistakeTypes, starterLessons } from "./static";
 import { buildLesson } from "@/lib/ai/buildLesson";
 import { translateSteps } from "@/lib/ai/translateSteps";
+import { buildStarterLessons } from "@/lib/ai/buildStarterLessons";
+import { reviseLesson, type OwnerAnswer } from "@/lib/ai/reviseLesson";
+import { answeredOnly, mergeAnsweredLesson } from "./lessonAnswers";
 import type { Lang, Lesson, LessonCategory } from "@/types";
 
 // Starter lessons live in data/static (read-only) but must be editable and visible to the
@@ -158,3 +161,40 @@ export async function deleteLesson(id: string): Promise<{ deleted: true }> {
   return { deleted: true };
 }
 
+
+// POST /api/onboarding/starter-lessons: up to `count` starter lessons from the saved profile, as
+// DRAFTS (they don't reach workers until published). Each call adds new drafts.
+export async function generateStarterDrafts(count = 6): Promise<Lesson[]> {
+  await seedStarters();
+  const drafts = await buildStarterLessons(await getStallFile(), count);
+  const now = nowIso();
+  const out: Lesson[] = [];
+  for (const [i, d] of drafts.entries()) {
+    out.push(
+      await store.insert("lessons", {
+        id: `l_${nanoid(10)}`,
+        title: d.title,
+        titleTranslations: {},
+        category: d.category,
+        sourceText: "Generated from the Stall Profile (starter track).",
+        status: "draft",
+        isStarter: true,
+        starterOrder: i + 1,
+        steps: d.steps.map((s, n) => ({ stepNo: n + 1, text: s.text, icon: s.icon, translations: {} })),
+        questionsForOwner: d.questionsForOwner,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    );
+  }
+  return out;
+}
+
+// POST /api/lessons/:id/answer: regenerate with the owner's answers; the result is a draft again.
+export async function answerLesson(id: string, answers: OwnerAnswer[]): Promise<Lesson> {
+  const lesson = await requireLesson(id);
+  const answered = answeredOnly(answers);
+  if (answered.length === 0) throw validation("Give at least one non-empty answer");
+  const draft = await reviseLesson(lesson, answered, await getStallFile());
+  return (await store.update("lessons", id, mergeAnsweredLesson(lesson, answered, draft, nowIso())))!;
+}

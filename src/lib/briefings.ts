@@ -6,7 +6,8 @@ import { pickLesson } from "./scheduler";
 import * as store from "./store";
 import { hygieneItems, mistakeTypes } from "./static";
 import { computeStreak } from "./streak";
-import { audioPath } from "./urls";
+import { audioPath, briefingLink } from "./urls";
+import { waShareLink } from "./share";
 import { ttsSupports } from "@/lib/ai/tts";
 import type { Briefing, Worker } from "@/types";
 
@@ -62,12 +63,18 @@ export async function listBriefings(date: string = today()) {
     store.getAll("workers"),
     store.getAll("lessons"),
   ]);
-  return briefings.map((b) => ({
+  return briefings.map((b) => {
+    const worker = workers.find((w) => w.id === b.workerId);
+    const link = briefingLink(b.token);
+    return {
     ...b,
-    workerName: workers.find((w) => w.id === b.workerId)?.name ?? "(removed)",
+    workerName: worker?.name ?? "(removed)",
+    link,
+    waShareLink: worker ? waShareLink(worker, link) : null,
     lessonTitle: lessons.find((l) => l.id === b.lessonId)?.title ?? "(removed)",
     status: briefingStatus(b),
-  }));
+    };
+  });
 }
 
 async function requireByToken(token: string): Promise<{ briefing: Briefing; worker: Worker }> {

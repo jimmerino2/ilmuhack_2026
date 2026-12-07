@@ -53,3 +53,38 @@ Each entry: decision, then why.
 - **`vitest.config.ts` renamed to `.mts`** to silence the "ESM syntax in a CommonJS file" warning.
 - **ai-check run 1 of 2: mock mode** (no keys). Everything passed; no paid calls. readMenu was skipped
   (no `docs/menu.jpg`). I didn't use the second run, because it would also be mock.
+
+### Step 2: missing endpoints
+- **`GET /api/health` returns 503 when the store doesn't answer** (one HGET), so uptime checks catch a
+  broken Redis config. It lists which providers are mock or live; no secrets, no store prefix.
+- **`POST /api/onboarding/starter-lessons` adds new drafts on every call.** It doesn't replace or
+  delete earlier drafts: those may hold the owner's edits, and deleting is the riskier mistake. In mock
+  mode it returns the hand-written, profile-grounded starters as drafts. Body `{ count? }` (1–6, default 6).
+  Published starters keep working; the scheduler only uses published lessons.
+- **`POST /api/workers/:id/invite`: live sends only in work hours (6:30–15:00 MYT)**, not just the
+  6:30–7:30 briefing window. The owner taps "invite" while onboarding a worker, usually during the
+  day; the rule "never after work hours" still holds, and `DEMO_IGNORE_WINDOW` skips it. It doesn't
+  send to a worker who already opted in.
+- **New optional env `WA_BOT_PHONE`.** A `wa.me` invite goes from the owner's own phone, so a plain
+  "reply YES" would reach the owner, not the bot, and the opt-in would never register. With
+  `WA_BOT_PHONE` set, the invite text links to the bot chat with "YES" pre-filled. Without it, the text says "reply YES".
+- **`POST /api/lessons/:id/answer` always returns the lesson to `draft`, even if it was published.** The
+  content is AI-rewritten, and AI content stays a draft until the owner publishes it (AGENTS.md). Rules:
+  - Answered questions are matched case- and whitespace-insensitively.
+  - Blank answers keep the question open; if every answer is blank, it returns 400.
+  - Answers are appended to `sourceText`, so later regenerations keep the facts.
+  - Translations are kept only for steps whose text is unchanged at the same position.
+  - category, mistakeTypeId, isStarter and starterOrder are owner-set and never changed.
+
+  In mock mode the existing steps are kept and each answer becomes one extra step (cut to 10 words).
+- **Grounding for regenerated and starter lessons:** the answers count as facts (`instructionWithAnswers`), so
+  numbers the owner supplied aren't flagged. Starter lessons are checked against the profile alone.
+- **`POST /api/briefings/:id/send` in mock mode sends nothing and leaves `sentAt` unset**, returning
+  `waShareLink`. If the owner then shares by hand we can't know it was delivered, so the dashboard
+  shouldn't claim "sent". (The morning cron in mock mode still marks `sentAt`, as before, so the demo
+  dashboard shows progress.) Live sends require an opted-in worker and the briefing window (or `DEMO_IGNORE_WINDOW`).
+- **Briefing ids contain `:`** (`w_ali:2026-12-07`); the send route accepts them raw or percent-encoded.
+- **`GET /api/feedback` adds `workerName`** and returns oldest first (approval queue order).
+- **New error code `UNSUPPORTED_LANGUAGE` (422)** for `/api/audio`, in the spec's error list.
+- **Share/invite texts for bn, ne and my are my own translations**, like the earlier fixed strings.
+  They need a native-speaker check before real use.

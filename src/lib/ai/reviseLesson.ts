@@ -1,0 +1,49 @@
+import type { Lesson, StallFile } from "@/types";
+import { stallFile } from "../static";
+import { withGroundingQuestions } from "./buildLesson";
+import { chatJson, isMock } from "./provider";
+import { systemPrompt } from "./prompts";
+import { LessonDraftSchema, type LessonDraft } from "./schemas";
+
+export interface OwnerAnswer {
+  question: string;
+  answer: string;
+}
+
+const TASK = `You wrote a draft lesson and asked the owner questions. Rewrite the lesson using the owner's answers.
+Use the answers as facts. Keep everything else that is still correct. Ask only questions that are still open.
+Return JSON: {"title": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
+"steps": [{"text": string, "icon": one emoji}], "questions_for_owner": string[]}`;
+
+// The facts the regenerated lesson may use: the original instruction plus the answers.
+export const instructionWithAnswers = (sourceText: string, answers: OwnerAnswer[]): string =>
+  `${sourceText}\n\nOwner answers:\n${answers.map((a) => `- ${a.question} → ${a.answer}`).join("\n")}`;
+
+export async function reviseLesson(lesson: Lesson, answers: OwnerAnswer[], profile: StallFile = stallFile): Promise<LessonDraft> {
+  if (isMock()) {
+    // Mock: keep the steps and add one step per answer (max 10 words). Nothing invented.
+    const extra = answers.map((a) => ({ text: a.answer.trim().split(/\s+/).slice(0, 10).join(" "), icon: "📝" }));
+    return {
+      title: lesson.title,
+      category: lesson.category,
+      steps: [...lesson.steps.map((s) => ({ text: s.text, icon: s.icon })), ...extra].slice(0, 12),
+      questionsForOwner: [],
+    };
+  }
+  const draft = await chatJson({
+    label: "reviseLesson",
+    system: systemPrompt(TASK, profile),
+    user: JSON.stringify({
+      owner_instruction: lesson.sourceText,
+      draft: {
+        title: lesson.title,
+        category: lesson.category,
+        steps: lesson.steps.map((s) => ({ text: s.text, icon: s.icon })),
+        questions_for_owner: lesson.questionsForOwner,
+      },
+      answers,
+    }),
+    schema: LessonDraftSchema,
+  });
+  return withGroundingQuestions(draft, instructionWithAnswers(lesson.sourceText, answers), profile);
+}

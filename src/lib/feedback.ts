@@ -56,3 +56,10 @@ export async function approveFeedback(
   const saved = (await store.update("feedback", id, { textSrc, textTranslated, status: "sent" }))!;
   return { ...saved, ...(waLink && { waLink }) };
 }
+
+export async function listFeedback(status?: FeedbackDraft["status"]) {
+  const [items, workers] = await Promise.all([store.getAll("feedback"), store.getAll("workers")]);
+  return items
+    .filter((f) => !status || f.status === status)
+    .map((f) => ({ ...f, workerName: workers.find((w) => w.id === f.workerId)?.name ?? "(removed)" }));
+}

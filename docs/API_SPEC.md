@@ -129,6 +129,12 @@ interface FeedbackDraft {
 
 ## 4. Endpoints
 
+### 4.0 System
+| P | Method | Path | Auth | Returns |
+|---|---|---|---|---|
+| P0 | GET | `/api/health` | public | `{ ok, store: { driver: "file"\|"redis", ok, error? }, mock: { llm, stt, tts, whatsapp }, ttsProviders: ("openai"\|"google")[] }`. 503 if the store doesn't answer. No secrets |
+| P0 | GET | `/api/auth/check` | owner | `{ owner: true }`, or 401. Lets the frontend validate a pasted owner token |
+
 ### 4.1 Stall (owner)
 | P | Method | Path | Body / query | Returns |
 |---|---|---|---|---|
@@ -136,6 +142,7 @@ interface FeedbackDraft {
 | P2 | PUT | `/api/stall/profile` | `{ profile }` | saved profile with `approvedAt` |
 | P2 | POST | `/api/onboarding/menu` | multipart `image` | `{ items: [{no, nameEn, nameZh, price?, sizes?, range?}] }` (owner confirms in the UI) |
 | P2 | POST | `/api/onboarding/profile` | `{ answers: [{q, a}], menu }` | `{ profile, questionsForOwner }` |
+| P1 | POST | `/api/onboarding/starter-lessons` | `{ count?: 1..6 }` (default 6) | `Lesson[]`: new **drafts** written from the saved profile (`isStarter: true`, `starterOrder` 1..n), with grounding questions. Each call adds new drafts; publish the ones you keep |
 
 ### 4.2 Workers (owner)
 | P | Method | Path | Body | Returns |
@@ -144,6 +151,7 @@ interface FeedbackDraft {
 | P0 | POST | `/api/workers` | `{ name, phone, language, startDate? }` | `Worker` |
 | P0 | PATCH | `/api/workers/:id` | partial `Worker` | `Worker` |
 | P1 | DELETE | `/api/workers/:id` | – | `{ deleted: true }`. Also deletes the worker's briefings, mistakes and feedback. To keep history, PATCH `{ active: false }` instead |
+| P1 | POST | `/api/workers/:id/invite` | – | `{ sent, mock, reason?, waLink }`. Sends the `join_invite` template (param `{{1}}` = name) when live, the worker isn't opted in yet, and it's work hours (6:30–15:00 MYT, or `DEMO_IGNORE_WINDOW`). `waLink` is always returned: a `wa.me/<worker>` link with the invite text in the worker's language. If `WA_BOT_PHONE` is set, the text links to the bot chat with "YES" typed, so the reply reaches the bot, not the owner's phone |
 
 ### 4.3 Lessons (owner)
 | P | Method | Path | Body / query | Returns |
@@ -154,6 +162,7 @@ interface FeedbackDraft {
 | P0 | PATCH | `/api/lessons/:id` | `{ title?, steps?, category?, mistakeTypeId? }` | `Lesson` |
 | P0 | POST | `/api/lessons/:id/publish` | – | translates into every active worker language → `status: "published"` |
 | P1 | DELETE | `/api/lessons/:id` | – | `{ deleted: true }` |
+| P1 | POST | `/api/lessons/:id/answer` | `{ answers: [{ question, answer }] }` (1–20) | `Lesson`: regenerated with the answers. Answered questions are removed (matched case- and space-insensitively), open and new ones stay. Answers are appended to `sourceText`. Translations are kept only for unchanged steps. **Always back to `status: "draft"`**, even if it was published. Blank answers don't count; all blank → 400 |
 
 `generate` pipeline: (audio → speech-to-text) → LLM with the **full Stall Profile** + the grounding rules → `{ title, category, steps[{text, icon}], questionsForOwner[] }`.
 
@@ -168,7 +177,8 @@ interface FeedbackDraft {
 | P | Method | Path | Auth | Body / query | Returns |
 |---|---|---|---|---|---|
 | P0 | POST | `/api/briefings/generate` | owner or cron | `{ date? }` | `Briefing[]`. **Idempotent**: one per worker per date; existing ones are returned unchanged |
-| P0 | GET | `/api/briefings` | owner | `?date=` | `Briefing[]` + worker names |
+| P0 | GET | `/api/briefings` | owner | `?date=` | `Briefing[]` + `workerName`, `lessonTitle`, `status`, `link` (full `/b/<token>` URL), `waShareLink` (`wa.me/<phone>?text=…` greeting + link in the worker's language) |
+| P1 | POST | `/api/briefings/:id/send` | owner | – | `{ sent, mock, reason?, link, waShareLink, briefing }`. Sends `daily_briefing_ready` to that worker now (opted in, briefing window or `DEMO_IGNORE_WINDOW`) and sets `sentAt`. Mock mode sends nothing and leaves `sentAt` unset; use `waShareLink`. Briefing ids contain `:`; raw or percent-encoded both work |
 | P0 | GET | `/api/b/:token` | token | – | worker view (below) |
 | P0 | POST | `/api/b/:token/start` | token | – | sets `startedAt` |
 | P0 | POST | `/api/b/:token/hygiene` | token | `{ items: { [itemId]: boolean } }` | `Briefing` |
@@ -236,6 +246,7 @@ Generates TTS on demand from the step's translation. Add `&v=<lesson updatedAt>`
 |---|---|---|---|
 | POST | `/api/feedback/draft` | `{ workerId }` | `FeedbackDraft` (1 encouraging line + 1 gentle tip, from mistakes and streak) |
 | POST | `/api/feedback/:id/approve` | `{ text? }` | sends via WhatsApp, or returns a `wa.me` link → `status: "sent"` |
+| GET | `/api/feedback` | `?status=pending\|approved\|sent` | `FeedbackDraft[]` + `workerName`, oldest first |
 
 ### 4.10 WhatsApp – P1
 | Method | Path | What it does |
@@ -348,6 +359,7 @@ GOOGLE_TTS_API_KEY=     # Google Cloud Text-to-Speech (adds Bengali)
 WA_TOKEN=               # Meta Cloud API access token
 WA_PHONE_NUMBER_ID=
 WA_VERIFY_TOKEN=
+WA_BOT_PHONE=           # optional: the bot's WhatsApp number (E.164, no +); invite links point the YES reply at it
 WA_APP_SECRET=          # optional: verifies x-hub-signature-256 on the webhook
 WA_API_VERSION=         # optional, default v23.0
 WA_TEMPLATE_LANG=       # optional, template language code, default en
