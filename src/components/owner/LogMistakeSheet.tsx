@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useAnimatedClose } from "@/components/useAnimatedClose";
 import { Tabs } from "@/components/Tabs";
 import { Cat } from "@/components/Cat";
-import { CloseIcon, mistakeIcon } from "@/components/icons";
+import { CATEGORY_STYLE, CloseIcon, mistakeIcon } from "@/components/icons";
+import { MicButton } from "./MicButton";
 import { useLoad, useOwner } from "./OwnerProvider";
 import { Avatar, ErrorBox, type StallData, type WorkerWithStatus } from "./ui";
 import type { Mistake } from "@/types";
@@ -143,8 +144,8 @@ export function LogMistakeSheet({ onClose: done, workerId }: { onClose: () => vo
                   onChange={(e) => setText(e.target.value)}
                   placeholder="Ali bagi cup 12 punya nasi kat meja salah"
                 />
-                <span style={{ fontSize: 12, color: "var(--muted)" }}>English, Malay or Chinese. Tap the keyboard mic to speak.</span>
               </label>
+              <MicButton onText={(said) => setText((t) => (t.trim() ? `${t.trim()} ${said}` : said))} />
               <ErrorBox error={error} />
               <button type="button" className="mm-btn-primary" disabled={!text.trim() || saving} onClick={parse}>
                 {saving ? "Reading…" : "Next"}
@@ -193,12 +194,23 @@ export function LogMistakeSheet({ onClose: done, workerId }: { onClose: () => vo
 
         <div className="mm-field">
           <span className="mm-label">What happened?</span>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+          {/* Same tiles as the new-template Type picker: the mistake's own icon on its lesson category's colour. */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
             {(stall.data?.mistakeTypes ?? []).map((t) => {
               const Icon = mistakeIcon(t.id);
+              const { color } = CATEGORY_STYLE[t.category] ?? CATEGORY_STYLE.other;
               return (
-                <button key={t.id} type="button" className="mm-choice" aria-pressed={type === t.id} onClick={() => setType(t.id)}>
-                  <Icon size={24} />
+                <button
+                  key={t.id}
+                  type="button"
+                  className="mm-choice"
+                  style={{ height: 76, fontSize: 13, textAlign: "center", lineHeight: 1.15, padding: "0 4px", whiteSpace: "nowrap" }}
+                  aria-pressed={type === t.id}
+                  onClick={() => setType(t.id)}
+                >
+                  <span style={{ width: 32, height: 32, borderRadius: 10, background: color, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <Icon size={20} color="#FFFFFF" />
+                  </span>
                   {t.label}
                 </button>
               );
