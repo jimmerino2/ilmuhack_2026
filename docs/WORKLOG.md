@@ -88,3 +88,13 @@ Each entry: decision, then why.
 - **New error code `UNSUPPORTED_LANGUAGE` (422)** for `/api/audio`, in the spec's error list.
 - **Share/invite texts for bn, ne and my are my own translations**, like the earlier fixed strings.
   They need a native-speaker check before real use.
+
+### Step 3: quality
+- **smoke.sh covers every new endpoint** (41 checks). It deletes the starter drafts it creates straight
+  away, because `cleanup-smoke.sh` can't tell them apart from the owner's own starter drafts. It passed on
+  the file driver and on Redis (`STORE_PREFIX=dev`), followed by `cleanup-smoke.sh`.
+- **New vitest tests:** answer→regenerate merge (`lessonAnswers.test.ts`), waShareLink/invite builders
+  (`share.test.ts`), plus provider retry/JSON-mode, dish-name check, STT formats, TTS selection, grounding.
+- **docs/FRONTEND_GUIDE.md examples are real responses** from `next start` (file driver, mock mode,
+  `APP_URL=http://localhost:3000`), captured in one scripted run. Arrays are cut to 1–2 items and long
+  strings to 120 characters, so the guide stays readable. I didn't commit the capture script (it was a one-off).
