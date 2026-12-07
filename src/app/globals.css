@@ -1,26 +1,558 @@
 @import "tailwindcss";
 
+/* MiaoMiao palette (brand sheet): rice cream, calico grey, chilli red, blush pink, soy brown. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --cream: #fff8ee;
+  --cream-2: #fff1dc;
+  --soy: #3b2a22;
+  --soy-2: #4e3b30;
+  --muted: #6b5345;
+  --faint: #8c7768;
+  --line: #ebddcb;
+  --line-2: #f1e6d8;
+  --field: #e3d4c1;
+  --chilli: #c23b2f;
+  --chilli-ink: #a8321f;
+  --chilli-soft: #fbeae6;
+  --chilli-deep: #8e2a20;
+  --ok: #2f6b2a;
+  --ok-soft: #e3f1df;
+  --ok-ink: #24461f;
+  --warn: #ffe08a;
+  --warn-edge: #e9b93a;
+  --warn-ink: #4f3b06;
+  --warn-soft: #fff3cf;
+  --avatar: #e9e1d7;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-nunito);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: #efe5d6;
+  color: var(--soy);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-nunito), "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--chilli-ink);
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+details[open] > summary .chev {
+  transform: rotate(180deg);
+}
+
+/* ---------- app frame ---------- */
+.mm-app {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--cream);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.mm-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 20px 110px;
+}
+.mm-display {
+  font-family: var(--font-fredoka), "Noto Sans SC", sans-serif;
+}
+.mm-h1 {
+  margin: 0;
+  font-family: var(--font-fredoka), "Noto Sans SC", sans-serif;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.mm-sub {
+  font-size: 14px;
+  color: var(--muted);
+}
+.mm-label {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.mm-label-sm {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.mm-card {
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 1px 0 var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.mm-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.mm-row + .mm-row,
+.mm-divided > * + * {
+  border-top: 1px solid var(--line-2);
+}
+.mm-logo-tile {
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--cream-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mm-pill {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.mm-pill-ok {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.mm-pill-warn {
+  background: var(--warn);
+  color: var(--warn-ink);
+}
+.mm-pill-bad {
+  background: var(--chilli-soft);
+  color: var(--chilli-deep);
+}
+.mm-pill-lang {
+  background: #e4eef7;
+  color: #1f4a6e;
+}
+.mm-pill-draft {
+  background: #efe3d3;
+  color: var(--soy-2);
+}
+
+/* ---------- buttons ---------- */
+.mm-btn-primary {
+  height: 56px;
+  border: none;
+  border-radius: 16px;
+  background: var(--chilli);
+  color: #fff;
+  font-family: var(--font-fredoka), sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mm-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mm-btn-outline {
+  flex: 1;
+  height: 48px;
+  border-radius: 14px;
+  border: 2px solid var(--soy);
+  background: transparent;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mm-round-btn {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 22px;
+  background: var(--chilli);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mm-icon-btn {
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--soy);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.mm-fab {
+  position: fixed;
+  bottom: 90px;
+  right: max(20px, calc(50vw - 215px + 20px));
+  z-index: 20;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 28px;
+  background: var(--chilli);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(59, 42, 34, 0.28);
+}
+
+/* ---------- form fields ---------- */
+.mm-input {
+  height: 52px;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 2px solid var(--field);
+  background: #fff;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--soy);
+}
+.mm-input:focus,
+.mm-textarea:focus {
+  outline: none;
+  border-color: var(--soy);
+}
+.mm-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 2px solid var(--field);
+  background: #fff;
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--soy);
+  resize: vertical;
+}
+.mm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mm-note {
+  background: var(--warn-soft);
+  border-radius: 16px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--warn-ink);
+}
+.mm-error {
+  background: var(--chilli-soft);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--chilli-deep);
+  font-weight: 700;
+}
+
+/* ---------- bottom nav ---------- */
+.mm-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 430px;
+  z-index: 10;
+  display: flex;
+  justify-content: space-around;
+  background: #fff;
+  border-top: 1px solid var(--line);
+  padding: 8px 0 calc(16px + env(safe-area-inset-bottom));
+}
+.mm-nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 64px;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.mm-nav a[aria-current="page"] {
+  color: var(--chilli-ink);
+  font-weight: 800;
+}
+
+/* ---------- sheet ---------- */
+.mm-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(59, 42, 34, 0.55);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+.mm-sheet {
+  width: 100%;
+  max-width: 430px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: var(--cream);
+  border-radius: 28px 28px 0 0;
+  padding: 12px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.mm-grabber {
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: #d8c8b4;
+  align-self: center;
+}
+
+/* ---------- choice tiles (mistake types) ---------- */
+.mm-choice {
+  height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 14px;
+  border: 2px solid var(--field);
+  background: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 6px;
+  text-align: center;
+}
+.mm-choice[aria-pressed="true"] {
+  border-color: var(--chilli);
+  background: var(--chilli-soft);
+  color: var(--chilli-deep);
+}
+
+/* ---------- lesson picker on Today ---------- */
+.mm-picker button[aria-pressed="false"] {
+  opacity: 0.32;
+}
+.mm-picker button:disabled {
+  cursor: default;
+}
+
+/* ---------- segmented tabs ---------- */
+.mm-tabs {
+  display: flex;
+  gap: 4px;
+  background: #efe3d3;
+  border-radius: 14px;
+  padding: 4px;
+  overflow-x: auto;
+}
+.mm-tabs button {
+  flex: 1;
+  min-width: 84px;
+  height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.mm-tabs button[aria-selected="true"] {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(59, 42, 34, 0.15);
+}
+
+/* Sliding version (components/Tabs.tsx): the pill moves, the buttons stay transparent on top. */
+.mm-tabs-sliding { position: relative; }
+.mm-tabs-sliding button,
+.mm-tabs-sliding button[aria-selected="true"] {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  box-shadow: none;
+  transition: color 200ms;
+}
+.mm-tabs-sliding button[aria-selected="false"] { color: var(--muted); }
+.mm-tab-pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(59, 42, 34, 0.15);
+  transition: transform 320ms cubic-bezier(0.3, 1.3, 0.5, 1), width 320ms cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-tab-pill { transition: none; }
+}
+
+.mm-step-no {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--soy);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+@keyframes mm-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.mm-loading {
+  animation: mm-pulse 1.2s ease-in-out infinite;
+}
+
+.mm-rot90[open] > summary .chev {
+  transform: rotate(90deg);
+}
+
+/* Demo-mode strip (GET /api/health mock flags) */
+.mm-demo {
+  margin: 0 16px;
+  padding: 6px 12px;
+  border-radius: 0 0 12px 12px;
+  background: var(--warn);
+  color: var(--warn-ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Small action link/button used in rows (Send, Invite, Approve) */
+.mm-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  border: 2px solid var(--soy);
+  background: #fff;
+  color: var(--soy);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mm-link-btn:disabled { opacity: 0.5; cursor: default; }
+.mm-link-btn.wa { border-color: #1f8a4c; color: #17693a; }
+.mm-link-btn.danger { border-color: var(--chilli); color: var(--chilli-deep); }
+
+/* ---------- floating buttons: flag + the page's add bubble ---------- */
+.mm-fab-dock {
+  position: fixed;
+  bottom: 90px;
+  right: max(20px, calc(50vw - 215px + 20px));
+  z-index: 20;
+  width: 126px; /* add (56) + gap (14) + flag (56) */
+  height: 56px;
+  pointer-events: none;
+}
+.mm-goo {
+  position: absolute;
+  inset: -24px; /* room for the blur so the filter never clips */
+  filter: url(#mm-goo) drop-shadow(0 6px 10px rgba(59, 42, 34, 0.28));
+}
+.mm-blob {
+  position: absolute;
+  top: 24px;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background: var(--chilli);
+}
+.mm-blob-flag { right: 24px; }
+.mm-blob-add {
+  right: calc(24px + 70px);
+  animation: mm-drip 720ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+.mm-fab-btn {
+  position: absolute;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 28px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.mm-fab-flag { right: 0; }
+.mm-fab-add {
+  right: 70px;
+  animation: mm-drip-icon 720ms ease-out both;
+}
+.mm-fab-btn:focus-visible { outline: 3px solid var(--soy); outline-offset: 3px; }
+
+/* Starts hidden inside the flag, bulges out, stretches the neck, pops free, wobbles to rest. */
+@keyframes mm-drip {
+  0%   { transform: translateX(70px) scale(0.55); }
+  35%  { transform: translateX(38px) scale(0.8, 0.75); }
+  62%  { transform: translateX(-6px) scale(1.08, 0.92); }
+  80%  { transform: translateX(2px) scale(0.96, 1.04); }
+  100% { transform: translateX(0) scale(1); }
+}
+@keyframes mm-drip-icon {
+  0%, 45% { opacity: 0; transform: translateX(24px) scale(0.6); }
+  80%     { opacity: 1; transform: translateX(-3px) scale(1.05); }
+  100%    { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-blob-add, .mm-fab-add { animation: none; }
 }
