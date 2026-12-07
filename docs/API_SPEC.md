@@ -246,6 +246,7 @@ Audio messages on WhatsApp use `{ type: "audio", audio: { link: "<public /api/au
 **Sending rules (implemented in `lib/whatsapp.ts`):**
 - Proactive sends (the morning template, approved feedback) only go out 6:30–7:30 MYT.
 - Replies to a worker's own tap (START, Understand) are allowed until 15:00 MYT, when the stall closes.
+- `DEMO_IGNORE_WINDOW=true` skips the briefing-window and work-hours checks even with real keys (the opt-in and 24-hour free-form checks stay on). Every WhatsApp send logs a warning while it is on. Use it for the demo only.
 - In mock mode (no `WA_TOKEN`) nothing is sent, so these time checks are skipped and the demo can trigger the crons at any time.
 - `POST /api/feedback/:id/approve` sends on WhatsApp only when live credentials are set, the worker is opted in, it is inside the briefing window and the worker's 24-hour window is open. Otherwise it returns `waLink` (a `wa.me` link) and sets `status: "sent"`.
 - The owner's "Any mistakes today?" buttons are free-form, so they only deliver within 24 hours of the owner's last message to the bot.
@@ -300,5 +301,6 @@ WA_VERIFY_TOKEN=
 WA_APP_SECRET=          # optional: verifies x-hub-signature-256 on the webhook
 WA_API_VERSION=         # optional, default v23.0
 WA_TEMPLATE_LANG=       # optional, template language code, default en
+DEMO_IGNORE_WINDOW=false # true = skip the briefing-window and work-hours checks (demo only; logs a warning on every send)
 APP_URL=                # public base URL, used for /b/<token> links and audio links
 ```

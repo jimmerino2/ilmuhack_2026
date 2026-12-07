@@ -120,3 +120,4 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" $B/cron/closing
 - Approve two templates in WhatsApp Manager: `daily_briefing_ready` (body: `{{1}}` = worker name, `{{2}}` = `/b/<token>` link, plus a quick-reply button `START`) and `join_invite`. The code assumes template language `WA_TEMPLATE_LANG` (default `en`).
 - Point the Meta webhook at `/api/whatsapp/webhook` and subscribe to `messages`.
 - The live morning send only runs 6:30-7:30 MYT. In mock mode it runs any time, so the demo can trigger it by hand.
+- For a live demo outside those hours set `DEMO_IGNORE_WINDOW=true`. It skips the time-of-day checks and logs a warning on every send. Unset it afterwards.

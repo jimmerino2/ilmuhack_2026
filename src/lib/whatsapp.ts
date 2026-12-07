@@ -16,11 +16,17 @@ const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5
 const BRIEFING_WINDOW = { from: "06:30", to: "07:30" }; // proactive sends (cron templates, feedback)
 const STALL_CLOSE = "15:00"; // replies to a worker's own tap are fine until the stall closes
 
+// Demo switch: skip the briefing-window and work-hours checks, even with real WhatsApp keys.
+// Every send logs a warning while it is on (see post()), so it can't be left on unnoticed.
+export const demoIgnoreWindow = (): boolean => ["true", "1"].includes((process.env.DEMO_IGNORE_WINDOW ?? "").trim().toLowerCase());
+
 export function inBriefingWindow(now = new Date()): boolean {
+  if (demoIgnoreWindow()) return true;
   const m = toMin(nowHM(now));
   return m >= toMin(BRIEFING_WINDOW.from) && m <= toMin(BRIEFING_WINDOW.to);
 }
 export function inReplyHours(now = new Date()): boolean {
+  if (demoIgnoreWindow()) return true;
   const m = toMin(nowHM(now));
   return m >= toMin(BRIEFING_WINDOW.from) && m <= toMin(STALL_CLOSE);
 }
@@ -39,6 +45,9 @@ interface WaResult {
 }
 
 async function post(payload: Record<string, unknown>): Promise<WaResult> {
+  if (demoIgnoreWindow()) {
+    console.warn("[whatsapp] WARNING: DEMO_IGNORE_WINDOW is on, time-of-day rules are OFF. Turn it off after the demo.");
+  }
   if (!isLive()) {
     console.log("[whatsapp:mock] would send", JSON.stringify(payload));
     return { mock: true };
