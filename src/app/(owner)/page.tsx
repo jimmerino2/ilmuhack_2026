@@ -43,7 +43,6 @@ export default function TodayPage() {
 
   const active = (workers.data ?? []).filter((w) => w.active);
   const error = workers.error ?? lessons.error ?? pins.error ?? dayBriefings.error ?? recent.error ?? dashboard.error;
-  const lessonTitle = (id: string) => lessons.data?.find((l) => l.id === id)?.title ?? "a lesson";
 
   return (
     <main className="mm-main">
@@ -76,7 +75,7 @@ export default function TodayPage() {
       )}
 
       {dashboard.data && (
-        <DaySummary dashboard={dashboard.data} isToday={date === now} names={active} lessonTitle={lessonTitle} />
+        <DaySummary dashboard={dashboard.data} isToday={date === now} />
       )}
 
       <span className="mm-label">Briefings</span>
@@ -171,47 +170,16 @@ function WorkerDayRow({ worker, briefing, sendable }: { worker: WorkerWithStatus
   );
 }
 
-// Dashboard extras: who didn't understand, this week's mistakes, and the end-of-day check.
-function DaySummary({
-  dashboard,
-  isToday,
-  names,
-  lessonTitle,
-}: {
-  dashboard: Dashboard;
-  isToday: boolean;
-  names: WorkerWithStatus[];
-  lessonTitle: (id: string) => string;
-}) {
+// Dashboard extras: this week's mistakes and the end-of-day check.
+function DaySummary({ dashboard, isToday }: { dashboard: Dashboard; isToday: boolean }) {
   const { api } = useOwner();
   const { busy, error, run } = useAction();
-  const nameOf = (id: string) => names.find((w) => w.id === id)?.name ?? "A worker";
   const close = (allGood: boolean) => run(allGood ? "good" : "bad", () => api("/api/closing-check", { method: "POST", body: { allGood, date: dashboard.date } }));
-  const show = isToday || dashboard.dontUnderstand.length > 0 || dashboard.mistakesThisWeek.length > 0;
+  const show = isToday || dashboard.mistakesThisWeek.length > 0;
   if (!show) return null;
 
   return (
     <>
-      {dashboard.dontUnderstand.length > 0 && (
-        <>
-          <span className="mm-label">Didn&apos;t understand (this week)</span>
-          <div className="mm-card mm-divided">
-            {dashboard.dontUnderstand.map((d) => (
-              <Link key={`${d.workerId}:${d.date}`} href={`/briefings/${d.lessonId}`} className="mm-row" style={{ textDecoration: "none", color: "var(--soy)" }}>
-                <Avatar name={nameOf(d.workerId)} size={36} />
-                <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-                  <span style={{ fontWeight: 800 }}>{nameOf(d.workerId)}</span>
-                  <span style={{ fontSize: 13, color: "var(--muted)" }}>
-                    {lessonTitle(d.lessonId)} · {relDay(d.date)}
-                  </span>
-                </span>
-                <Pill tone="bad">Repeat tomorrow</Pill>
-              </Link>
-            ))}
-          </div>
-        </>
-      )}
-
       {dashboard.mistakesThisWeek.length > 0 && (
         <>
           <span className="mm-label">Mistakes this week</span>
