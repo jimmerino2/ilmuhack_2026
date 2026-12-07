@@ -12,7 +12,11 @@ Use exactly this shape for "profile":
  "hours": {"needsConfirm": boolean, "options": [{"open": "HH:MM", "close": "HH:MM", "source": string}]},
  "services": string[], "payment": string, "contact": string, "ownerLanguages": string[],
  "operations": string[], "trainingHotspots": string[], "openQuestions": string[]}
-Use "" or [] for anything the answers and menu don't say, and ask about it in questions_for_owner.
+Fill every field from the owner's answers first, then the menu, then the existing Stall Profile above.
+Use "" or [] only when none of them has the fact.
+questions_for_owner: ask ONLY about (a) fields that are still empty after that, or (b) facts marked ⚠ / needsConfirm
+in the existing profile (e.g. opening hours, prices to confirm). NEVER ask about a field that already has a value
+in the existing profile or the answers. One question per fact; don't repeat a question.
 Return JSON: {"profile": {...}, "questions_for_owner": string[]}.`;
 
 // Validated with the same schema PUT /api/stall/profile uses, so a draft can always be saved.
