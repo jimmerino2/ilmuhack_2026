@@ -72,13 +72,26 @@ describe("buildLesson: English steps + Chinese copy", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("drops a Chinese copy that lost a dish name, keeping the English step", async () => {
+  it("repairs a Chinese copy that lost a dish name, keeping both the step and the copy", async () => {
     vi.stubEnv("LLM_API_KEY", "k");
     const { buildLesson } = await import("./buildLesson");
     const lost = { ...good, steps: [{ text: "Serve 滑雞 Sliced Chicken, not 雞絲.", text_zh: "上雞肉，不是雞絲。" }] };
     queue.push(JSON.stringify(lost), JSON.stringify(lost)); // still wrong after the retry
     const d = await buildLesson("Serve 滑雞 Sliced Chicken, not 雞絲 Shredded Chicken.");
-    expect(d.steps[0]).toEqual({ text: "Serve 滑雞 Sliced Chicken, not 雞絲." });
+    expect(d.steps[0].text).toBe("Serve 滑雞 Sliced Chicken, not 雞絲.");
+    expect(d.steps[0].textZh).toBe("上雞肉，不是雞絲。 (滑雞 Sliced Chicken)");
+  });
+
+  it("retries when an English step names a dish with one name, then canonicalizes from stall.json", async () => {
+    vi.stubEnv("LLM_API_KEY", "k");
+    const { buildLesson } = await import("./buildLesson");
+    const half = { ...good, steps: [{ text: "Do not mix up chicken hor fun and Shredded Chicken Hor Fun.", text_zh: "不要搞混滑雞河粉和雞絲河粉。" }] };
+    queue.push(JSON.stringify(half), JSON.stringify(half)); // still incomplete after the retry
+    const d = await buildLesson("Don't mix up 滑雞河粉 and 雞絲河粉.");
+    expect(calls).toHaveLength(2);
+    expect(calls[1].messages.at(-1)!.content).toMatch(/both names exactly.*滑雞河粉 Chicken Hor Fun/);
+    expect(d.steps[0].text).toBe("Do not mix up 滑雞河粉 Chicken Hor Fun and 雞絲河粉 Shredded Chicken Hor Fun.");
+    expect(d.steps[0].textZh).toBe("不要搞混滑雞河粉 Chicken Hor Fun和雞絲河粉 Shredded Chicken Hor Fun。");
   });
 
   it("falls back to detecting the language when source_lang is missing or unknown", async () => {

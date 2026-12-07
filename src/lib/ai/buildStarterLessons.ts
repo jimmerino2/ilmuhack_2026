@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { StallFile } from "@/types";
 import { stallFile, starterLessons } from "../static";
-import { keepSafeZh, withGroundingQuestions } from "./buildLesson";
+import { dishNameProblems, fixDishNames, withGroundingQuestions } from "./buildLesson";
 import { chatJson, isMock } from "./provider";
 import { systemPrompt } from "./prompts";
 import { LessonDraftSchema, type LessonDraft } from "./schemas";
@@ -10,6 +10,7 @@ const TASK = (n: number) => `Write the new-worker starter track: up to ${n} shor
 should learn them, covering only duties named in the Stall Profile (e.g. hygiene kit, serving system,
 look-alike dishes, prep, cleaning, payment). One topic per lesson.
 Write title and text in English; title_zh and text_zh are the same in Traditional Chinese (as on the menu) for the owner.
+When a step mentions a menu dish, write BOTH its names exactly as on the menu, e.g. "怡保滑雞飯 Ipoh Chicken Rice".
 Return JSON: {"lessons": [{"title": string, "title_zh": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
 "steps": [{"text": string, "text_zh": string, "icon": one emoji}], "questions_for_owner": string[]}]}`;
 
@@ -29,6 +30,8 @@ export async function buildStarterLessons(profile: StallFile = stallFile, count 
     system: systemPrompt(TASK(count), profile),
     user: `Write up to ${count} starter lessons from the Stall Profile.`,
     schema: z.object({ lessons: z.array(LessonDraftSchema).min(1) }),
+    check: (v) => v.lessons.map((l, i) => { const p = dishNameProblems(l); return p ? `lesson ${i + 1}: ${p}` : null; }).filter(Boolean).join(" ") || null,
+    returnOnCheckFailure: true,
   });
-  return out.lessons.slice(0, count).map((d) => withGroundingQuestions(keepSafeZh(d), "", profile));
+  return out.lessons.slice(0, count).map((d) => withGroundingQuestions(fixDishNames(d), "", profile));
 }

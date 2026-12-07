@@ -302,7 +302,11 @@ One provider wrapper with an OpenAI-style interface (`LLM_BASE_URL`, `LLM_API_KE
 - **JSON mode:** `response_format: json_object` is sent; if the server rejects it, the process falls back to prompt-only JSON (or set `LLM_JSON_MODE=false`).
 - **Retry:** once, after invalid JSON / schema failure (the model is told what was wrong) or a transient error (network, 408, 429, 5xx). Auth and other 4xx errors are not retried. Final failure → `502 AI_ERROR`.
 - **Logging:** every call logs `[ai] <function> ok|FAILED <ms> tokens=<prompt>+<completion>`; `aiStats()` keeps per-function averages.
-- **Dish names:** after translation, every Chinese dish name in the source (with its English name, e.g. `滑雞 Sliced Chicken`) and every menu English name must appear verbatim. A failed check triggers the retry with the names spelled out. If it still fails, that item keeps the source text.
+- **Dish names:** a menu dish is the pair (`nameZh`, `nameEn`) exactly as in `stall.json`. Whenever a step or a translation mentions a dish by either name, both names must appear exactly, canonically `怡保滑雞飯 Ipoh Chicken Rice`. Detection is longest-name-first, so `Shredded Chicken Hor Fun` is dish 8, not dish 6 inside it, and English case doesn't matter. Other Chinese terms with their English (`滑雞 Sliced Chicken`) must stay verbatim.
+  - Applies in buildLesson (English steps and the Chinese copy), starter lessons, revised lessons and translateSteps.
+  - A failed check triggers the one retry with the names spelled out.
+  - If it still fails, the text is **rewritten deterministically** from `stall.json`. In English, the mention becomes the canonical pair. In translations, the missing name is added next to the one present, or the pair is appended in parentheses. Steps and translations are never dropped.
+  - A full dish name counts as one word for the 10-word step limit.
 - **Grounding check:** numbers (times, temperatures, amounts, prices) and Chinese text in a generated lesson must appear in the instruction or the Stall Profile. Anything else is added to `questionsForOwner` as "Check step N: "75" is not in the Stall Profile…".
 - **STT:** accepts webm, ogg (WhatsApp voice notes, opus), m4a/mp4, mp3, wav; other formats → `400 VALIDATION`. Files are renamed to a matching extension before upload.
 - **TTS:** `TTS_PROVIDER=auto|openai|google`. Language support:

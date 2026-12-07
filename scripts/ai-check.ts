@@ -8,7 +8,7 @@ import { buildLesson } from "@/lib/ai/buildLesson";
 import { buildStarterLessons } from "@/lib/ai/buildStarterLessons";
 import { draftFeedback } from "@/lib/ai/draftFeedback";
 import { draftProfile } from "@/lib/ai/draftProfile";
-import { missingTerms } from "@/lib/ai/dishNames";
+import { translationProblems } from "@/lib/ai/dishNames";
 import { groundingFlags, ungroundedTerms } from "@/lib/ai/grounding";
 import { profileText } from "@/lib/ai/prompts";
 import { parseMistake } from "@/lib/ai/parseMistake";
@@ -69,7 +69,7 @@ async function main() {
     const out = await step(`translate ${lang}`, () => translateSteps(texts, lang, stallFile));
     if (!out) continue;
     translations[lang] = out;
-    const missing = texts.flatMap((t, i) => missingTerms(t, out[i]));
+    const missing = texts.flatMap((t, i) => translationProblems(t, out[i]));
     record(`translate ${lang}`, missing.length === 0, missing.length ? `dish names missing: ${missing}` : `${out.length} items, dish names kept. step 1: ${out[1]}`);
   }
 

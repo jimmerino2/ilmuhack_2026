@@ -1,6 +1,14 @@
 import { z } from "zod";
 
-const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+import { findDishMentions } from "./dishNames";
+
+// A menu dish name ("怡保芽菜滑雞飯 Ipoh Bean Sprouts Chicken Rice") counts as ONE word, so the
+// required full names don't push a step over the 10-word limit.
+const words = (s: string) => {
+  let t = s;
+  for (const m of findDishMentions(s).reverse()) t = `${t.slice(0, m.start)} DISH ${t.slice(m.end)}`;
+  return t.replace(/DISH(\s+DISH)+/g, "DISH").trim().split(/\s+/).filter(Boolean).length;
+};
 
 export const CategorySchema = z.enum(["hygiene", "serving", "prep", "cleaning", "pricing", "other"]);
 

@@ -89,11 +89,20 @@ describe("translateSteps dish-name check", () => {
     expect(retryMsg).toContain("滑雞 Sliced Chicken");
   });
 
-  it("falls back to the source text for an item still wrong after the retry", async () => {
+  it("repairs an item still wrong after the retry instead of dropping the translation", async () => {
     const { translateSteps } = await import("./translateSteps");
     const bad = JSON.stringify({ translations: ["Ayam hiris: ayam licin.", "Basuh tangan."] });
     queue.push(bad, bad);
-    await expect(translateSteps(src, "ms")).resolves.toEqual([src[0], "Basuh tangan."]);
+    await expect(translateSteps(src, "ms")).resolves.toEqual(["Ayam hiris: ayam licin. (滑雞 Sliced Chicken)", "Basuh tangan."]);
+  });
+
+  it("requires both menu names for a dish, then repairs from stall.json", async () => {
+    const { translateSteps } = await import("./translateSteps");
+    const dishSrc = ["Serve 滑雞河粉 Chicken Hor Fun to cup 3."];
+    const half = JSON.stringify({ translations: ["Hidang 滑雞河粉 ke cawan 3."] });
+    queue.push(half, half);
+    await expect(translateSteps(dishSrc, "ms")).resolves.toEqual(["Hidang 滑雞河粉 Chicken Hor Fun ke cawan 3."]);
+    expect((calls[1].messages as { content: string }[]).at(-1)!.content).toContain("滑雞河粉 Chicken Hor Fun");
   });
 });
 
@@ -105,5 +114,17 @@ describe("normalizeBaseUrl", () => {
     expect(normalizeBaseUrl("https://api.example.com/v1/")).toBe("https://api.example.com/v1");
     expect(normalizeBaseUrl("https://gw.example.com/openai/v1")).toBe("https://gw.example.com/openai/v1");
     expect(normalizeBaseUrl("  ")).toBeUndefined();
+  });
+});
+
+describe("buildStarterLessons dish check", () => {
+  it("retries once, then canonicalizes the look-alike dishes from stall.json", async () => {
+    const { buildStarterLessons } = await import("./buildStarterLessons");
+    const lesson = (text: string) => ({ title: "Look-alike Dishes", category: "serving", steps: [{ text }], questions_for_owner: [] });
+    const first = JSON.stringify({ lessons: [lesson("Do not confuse chicken hor fun with shredded chicken hor fun.")] });
+    queue.push(first, first);
+    const [l] = await buildStarterLessons(undefined, 1);
+    expect(calls).toHaveLength(2);
+    expect(l.steps[0].text).toBe("Do not confuse 滑雞河粉 Chicken Hor Fun with 雞絲河粉 Shredded Chicken Hor Fun.");
   });
 });

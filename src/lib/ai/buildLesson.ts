@@ -4,7 +4,7 @@ import { isMock, chatJson } from "./provider";
 import { systemPrompt } from "./prompts";
 import { BuildLessonSchema, type LessonDraft } from "./schemas";
 import { flagsAsQuestions, groundingFlags } from "./grounding";
-import { missingTerms } from "./dishNames";
+import { canonicalizeDishes, dishProblems, repairTranslation, translationProblems } from "./dishNames";
 
 // Steps are always written in English: it's the source every worker translation is made from,
 // and `speak` assumes untranslated text is English. The owner reads Chinese, so the model also
@@ -14,6 +14,7 @@ const TASK = `You turn the owner's instruction into ONE short training lesson fo
 The instruction may be in English, Chinese, Malay or a mix.
 Write "title" and every step "text" in ENGLISH, whatever language the instruction is in.
 Also write the same title and steps in Traditional Chinese (as on the menu) for the owner: "title_zh", "text_zh".
+When a step mentions a menu dish, write BOTH its names exactly as on the menu, e.g. "怡保滑雞飯 Ipoh Chicken Rice".
 "source_lang": the language the instruction is written in, one of: ${languages.map((l) => l.code).join(", ")}.
 Return JSON: {"title": string, "title_zh": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
 "steps": [{"text": string, "text_zh": string, "icon": one emoji}], "questions_for_owner": string[], "source_lang": string}
@@ -32,21 +33,37 @@ const LANG_CODES = new Set<string>(languages.map((l) => l.code));
 const asLang = (v: string | undefined, instruction: string): Lang =>
   v && LANG_CODES.has(v.toLowerCase()) ? (v.toLowerCase() as Lang) : detectSourceLang(instruction);
 
+// Dish names in the English text: every menu dish mentioned needs both exact names.
+export function dishNameProblems(d: LessonDraft): string | null {
+  const bad = [d.title, ...d.steps.map((s) => s.text)].flatMap((t, i) =>
+    dishProblems(t).map((dish) => `${i === 0 ? "title" : `step ${i}`}: write "${dish}"`),
+  );
+  return bad.length ? `Menu dishes need both names exactly as on the menu. ${bad.join("; ")}` : null;
+}
+
 // Problems that justify the one retry: Chinese left in the English text (beyond dish names),
-// or a dish name missing from the Chinese copy.
+// incomplete dish names in English, or a dish name lost in the Chinese copy.
 export function lessonLanguageProblems(d: LessonDraft): string | null {
   const notEnglish = [d.title, ...d.steps.map((s) => s.text)].filter((t) => hanShare(t) > 0.3);
   if (notEnglish.length) return `"title" and "text" must be English: ${notEnglish.map((t) => `"${t}"`).join(", ")}`;
-  const lost = d.steps.flatMap((s, i) => (s.textZh ? missingTerms(s.text, s.textZh).map((t) => `step ${i + 1}: ${t}`) : []));
+  const dishes = dishNameProblems(d);
+  if (dishes) return dishes;
+  const lost = d.steps.flatMap((s, i) => (s.textZh ? translationProblems(s.text, s.textZh).map((t) => `step ${i + 1}: ${t}`) : []));
   return lost.length ? `Keep dish names exactly in text_zh: ${lost.join("; ")}` : null;
 }
 
-// Drops any Chinese copy that lost a dish name, so the owner never sees a wrong one.
-export function keepSafeZh(d: LessonDraft): LessonDraft {
+// Deterministic last resort after the retry: rewrite dish mentions in the English from stall.json,
+// then repair the Chinese copy against it. Steps are never dropped.
+export function fixDishNames(d: LessonDraft): LessonDraft {
+  const title = canonicalizeDishes(d.title);
   return {
     ...d,
-    ...(d.titleZh && missingTerms(d.title, d.titleZh).length ? { titleZh: undefined } : {}),
-    steps: d.steps.map((s) => (s.textZh && missingTerms(s.text, s.textZh).length ? { text: s.text, icon: s.icon } : s)),
+    title,
+    ...(d.titleZh && { titleZh: repairTranslation(title, d.titleZh) }),
+    steps: d.steps.map((s) => {
+      const text = canonicalizeDishes(s.text);
+      return { ...s, text, ...(s.textZh && { textZh: repairTranslation(text, s.textZh) }) };
+    }),
   };
 }
 
@@ -63,9 +80,9 @@ export async function buildLesson(
     user: `Owner's instruction:\n${instruction}${hintLine}`,
     schema: BuildLessonSchema,
     check: lessonLanguageProblems,
-    returnOnCheckFailure: true, // a dropped Chinese copy is fixable; the owner reviews the draft anyway
+    returnOnCheckFailure: true, // dish names are then fixed deterministically; the owner reviews the draft anyway
   });
-  const draft = keepSafeZh(hint?.category ? { ...raw, category: hint.category } : raw);
+  const draft = fixDishNames(hint?.category ? { ...raw, category: hint.category } : raw);
   return { ...withGroundingQuestions(draft, instruction, profile), sourceLang: asLang(raw.sourceLang, instruction) };
 }
 

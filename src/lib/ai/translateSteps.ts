@@ -3,19 +3,21 @@ import type { Lang, StallFile } from "@/types";
 import { languages, stallFile, starterLessons } from "../static";
 import { chatJson, isMock } from "./provider";
 import { systemPrompt } from "./prompts";
-import { missingTerms, protectedTerms } from "./dishNames";
+import { canonicalDish, findDishMentions, protectedTerms, repairTranslation, translationProblems } from "./dishNames";
 
 const TASK = (langName: string) => `Translate each text into ${langName} for kitchen staff who read it on a phone.
-Keep dish names in Chinese + English exactly as on the menu (e.g. "滑雞 Sliced Chicken"); never translate them away.
+Keep dish names in Chinese + English exactly as on the menu; never translate them away. A menu dish is written
+with BOTH its names, e.g. "怡保滑雞飯 Ipoh Chicken Rice"; words like "滑雞 Sliced Chicken" are kept as written.
 Keep numbers and RM prices unchanged. Keep each item under 10 words, same order, same count.
 Translate a title as a title: don't add verbs or words that aren't in it.
 Return JSON: {"translations": string[]}`;
 
 // Translates a list of texts (publish passes [title, ...step texts]) into `lang`.
-// Post-check: every dish name in a source text must appear verbatim in its translation.
-// One failed check triggers chatJson's single retry (with the missing names spelled out).
-// If a name is still missing after that, that item falls back to the source text: a worker
-// sees the original wording rather than a wrong dish name.
+// Post-check: every dish in a source text must appear in its translation with both menu names
+// exactly ("怡保滑雞飯 Ipoh Chicken Rice"), and every other protected term verbatim. One failed check
+// triggers chatJson's single retry (with the names spelled out). If a name is still wrong after
+// that, the translation is repaired deterministically from stall.json (the missing name is added
+// next to the other one, or the pair appended), so the worker keeps their language.
 export async function translateSteps(
   texts: string[],
   lang: Lang,
@@ -24,11 +26,13 @@ export async function translateSteps(
   if (texts.length === 0) return [];
   if (isMock()) return mockTranslate(texts, lang);
   const langName = languages.find((l) => l.code === lang)?.label ?? lang;
-  const mustKeep = [...new Set(texts.flatMap((t) => protectedTerms(t, profile.menu)))];
+  const mustKeep = [
+    ...new Set(texts.flatMap((t) => [...protectedTerms(t, profile.menu), ...findDishMentions(t, profile.menu).map((m) => canonicalDish(m.dish))])),
+  ];
   const keepLine = mustKeep.length ? `\nThese must appear exactly as written: ${mustKeep.map((t) => `"${t}"`).join(", ")}` : "";
   const schema = z.object({ translations: z.array(z.string().min(1)).length(texts.length) });
   const problems = (out: string[]) =>
-    texts.map((t, i) => ({ i, missing: missingTerms(t, out[i], profile.menu) })).filter((p) => p.missing.length);
+    texts.map((t, i) => ({ i, missing: translationProblems(t, out[i], profile.menu) })).filter((p) => p.missing.length);
 
   const out = (
       await chatJson({
@@ -47,8 +51,8 @@ export async function translateSteps(
     ).translations;
   const bad = problems(out);
   if (bad.length) {
-    console.warn(`[ai] translateSteps(${lang}): dish names still missing after retry; using source text for items ${bad.map((b) => b.i + 1).join(", ")}`);
-    for (const b of bad) out[b.i] = texts[b.i];
+    console.warn(`[ai] translateSteps(${lang}): dish names still wrong after retry; repairing items ${bad.map((b) => b.i + 1).join(", ")} from the menu`);
+    for (const b of bad) out[b.i] = repairTranslation(texts[b.i], out[b.i], profile.menu);
   }
   return out;
 }

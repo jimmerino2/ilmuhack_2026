@@ -1,6 +1,6 @@
 import type { Lesson, StallFile } from "@/types";
 import { stallFile } from "../static";
-import { keepSafeZh, withGroundingQuestions } from "./buildLesson";
+import { dishNameProblems, fixDishNames, withGroundingQuestions } from "./buildLesson";
 import { chatJson, isMock } from "./provider";
 import { systemPrompt } from "./prompts";
 import { LessonDraftSchema, type LessonDraft } from "./schemas";
@@ -13,6 +13,7 @@ export interface OwnerAnswer {
 const TASK = `You wrote a draft lesson and asked the owner questions. Rewrite the lesson using the owner's answers.
 Use the answers as facts. Keep everything else that is still correct. Ask only questions that are still open.
 Write title and text in English; title_zh and text_zh are the same in Traditional Chinese (as on the menu) for the owner.
+When a step mentions a menu dish, write BOTH its names exactly as on the menu, e.g. "怡保滑雞飯 Ipoh Chicken Rice".
 Return JSON: {"title": string, "title_zh": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
 "steps": [{"text": string, "text_zh": string, "icon": one emoji}], "questions_for_owner": string[]}`;
 
@@ -45,6 +46,8 @@ export async function reviseLesson(lesson: Lesson, answers: OwnerAnswer[], profi
       answers,
     }),
     schema: LessonDraftSchema,
+    check: dishNameProblems,
+    returnOnCheckFailure: true,
   });
-  return withGroundingQuestions(keepSafeZh(draft), instructionWithAnswers(lesson.sourceText, answers), profile);
+  return withGroundingQuestions(fixDishNames(draft), instructionWithAnswers(lesson.sourceText, answers), profile);
 }
