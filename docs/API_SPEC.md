@@ -156,6 +156,8 @@ interface FeedbackDraft {
 |---|---|---|---|---|
 | P0 | GET | `/api/stall` | – | `{ profile, menu, mistakeTypes, hygieneItems, languages }` |
 | P2 | PUT | `/api/stall/profile` | `{ profile }` | saved profile with `approvedAt` |
+| P1 | PUT | `/api/stall/menu` | `{ items }` as returned by `onboarding/menu` (1–60) | `MenuItem[]`: the menu after applying `items` by `no`. Dishes not listed are kept; a new price clears `needsConfirm` |
+| P1 | PUT | `/api/stall/times` | `{ open, close, briefingTime }` as `HH:MM` MYT. `briefingTime` 05:00–11:00, `close` after `open` | the same. Replaces `hours.options` with the owner's one entry and sets `profile.briefingTime` (default 06:45). Proactive sends are allowed from 15 min before to 45 min after it; the scheduler calling `/api/cron/morning` must be set to match |
 | P2 | POST | `/api/onboarding/menu` | multipart `image` | `{ items: [{no, nameEn, nameZh, price?, sizes?, range?}] }` (owner confirms in the UI) |
 | P2 | POST | `/api/onboarding/profile` | `{ answers: [{q, a}], menu }` | `{ profile, questionsForOwner }` |
 | P1 | POST | `/api/onboarding/starter-lessons` | `{ count?: 1..6 }` (default 6) | `Lesson[]`: new **drafts** written from the saved profile (`isStarter: true`, `starterOrder` 1..n), with grounding questions. Each call adds new drafts; publish the ones you keep |
@@ -167,7 +169,7 @@ interface FeedbackDraft {
 | P0 | POST | `/api/workers` | `{ name, phone, language, startDate? }` | `Worker` |
 | P0 | PATCH | `/api/workers/:id` | partial `Worker` | `Worker` |
 | P1 | DELETE | `/api/workers/:id` | – | `{ deleted: true }`. Also deletes the worker's briefings, mistakes and feedback. To keep history, PATCH `{ active: false }` instead |
-| P1 | POST | `/api/workers/:id/invite` | – | `{ sent, mock, reason?, waLink }`. Sends the invite template (`WA_TEMPLATE_INVITE`, default `staff_briefing_signup`; param `{{1}}` = name) when live, the worker isn't opted in yet, and it's work hours (6:30–15:00 MYT, or `DEMO_IGNORE_WINDOW`). Same text fallback as briefings (YES button, `fallback: true`) if the template fails inside the 24 h window. `waLink` is always returned: a `wa.me/<worker>` link with the invite text in the worker's language. If `WA_BOT_PHONE` is set, the text links to the bot chat with "YES" typed, so the reply reaches the bot, not the owner's phone |
+| P1 | POST | `/api/workers/:id/invite` | – | `{ sent, mock, reason?, waLink }`. Sends the invite template (`WA_TEMPLATE_INVITE`, default `staff_briefing_signup`; param `{{1}}` = name) when live, the worker isn't opted in yet, and it's work hours (6:30–15:00 MYT, or `DEMO_IGNORE_WINDOW`). If the template fails inside the 24 h window, the same text goes out with a YES button (`fallback: true`). `waLink` is always returned: a `wa.me/<worker>` link with the invite text in the worker's language. If `WA_BOT_PHONE` is set, the text links to the bot chat with "YES" typed, so the reply reaches the bot, not the owner's phone |
 
 ### 4.3 Lessons (owner)
 | P | Method | Path | Body / query | Returns |
@@ -198,7 +200,8 @@ interface FeedbackDraft {
 |---|---|---|---|---|---|
 | P0 | POST | `/api/briefings/generate` | owner or cron | `{ date? }` | `Briefing[]`. **Idempotent**: one per worker per date; existing ones are returned unchanged. **Lazy translation:** each day's picked lesson is translated into the worker's language if it isn't yet (one LLM call per missing lesson × language, saved to the lesson, then never again). A failed translation is logged and that briefing shows the English source; generate never fails because of it. Skipped in mock mode, so no fake text is saved |
 | P0 | GET | `/api/briefings` | owner | `?date=` | `Briefing[]` + `workerName`, `lessonTitle`, `status`, `link` (full `/b/<token>` URL), `waShareLink` (`wa.me/<phone>?text=…` greeting + link in the worker's language) |
-| P1 | POST | `/api/briefings/:id/send` | owner | – | `{ sent, mock, reason?, link, waShareLink, briefing }`. Sends the briefing template (`WA_TEMPLATE_BRIEFING`, default `work_briefing_ready`) to that worker now (opted in, briefing window or `DEMO_IGNORE_WINDOW`) and sets `sentAt`. If the template send fails (e.g. not approved yet) and the worker messaged us in the last 24 h (`lastInboundAt`), the same message goes out as hardcoded text with a START button and the response has `fallback: true`. Mock mode sends nothing and leaves `sentAt` unset; use `waShareLink`. Briefing ids contain `:`; raw or percent-encoded both work |
+| P1 | POST | `/api/briefings/:id/send` | owner | – | `{ sent, mock, reason?, link, waShareLink, briefing }`. Sends the morning message to that worker now (opted in, briefing window or `DEMO_IGNORE_WINDOW`) and sets `sentAt`. If the worker messaged us in the last 24 h (`lastInboundAt`), it is a question in their language ("Ready for today's briefing?") with a Start button and no link; otherwise the approved briefing template (`WA_TEMPLATE_BRIEFING`, default `work_briefing_ready`). The cron sends the same. Mock mode sends nothing and leaves `sentAt` unset; use `waShareLink`. Briefing ids contain `:`; raw or percent-encoded both work |
+| P1 | POST | `/api/briefings/:id/resend` | owner | – | as `send`. Today's briefing only: clears `startedAt`, `completedAt`, `understood` and `hygiene` (back to unread), then sends as above but **at any time of day**: the briefing window is not checked (opt-in still is). The reset happens even if the send is blocked |
 | P0 | GET | `/api/b/:token` | token | – | worker view (below) |
 | P0 | POST | `/api/b/:token/start` | token | – | sets `startedAt` |
 | P0 | POST | `/api/b/:token/hygiene` | token | `{ items: { [itemId]: boolean } }` | `Briefing` |
@@ -291,7 +294,7 @@ Both cron routes accept GET as well as POST, because Vercel cron calls them with
 
 What the webhook handles:
 - Worker replies **YES** (or **YA**, any case) → `optedIn = true`, then a free-form reply in the worker's language: "You're in! Your briefing arrives every morning around 6:45 am." Any inbound message opens WhatsApp's 24-hour window, so this reply is allowed. It is sent whatever the time of day, because it answers the worker's own message
-- Worker taps **START** → sets `startedAt`, then sends (within the 24-hour window) the hygiene list, each lesson step as text + image, one audio message, and buttons [Understand ✓] [Don't understand ?]. Always include the `/b/<token>` link as a fallback.
+- Worker taps **START** → sets `startedAt`, then sends (within the 24-hour window) **one message**: lesson title, hygiene list and numbered steps in the worker's language (translating first if missing), with buttons [Understand ✓] [Don't understand ?]. No link. Only if the lesson has step images or audio (or the text is over 1024 characters): the text first, then those, then the buttons under the title.
 - Worker taps Understand or Don't understand → same logic as `POST /api/b/:token/understood`, then replies with the streak message
 - **Owner** sends a voice note or text → `mistakes/parse` → reply "Log: Ali, wrong customer?" with buttons [Confirm] [Cancel]
 - Owner taps **All good** or **Log one** → `closing-check`
@@ -301,7 +304,7 @@ Audio messages on WhatsApp use `{ type: "audio", audio: { link: "<public /api/au
 
 **Sending rules (implemented in `lib/whatsapp.ts`):**
 - Proactive sends (the morning template, approved feedback) only go out 6:30–7:30 MYT.
-- Replies to a worker's own tap (START, Understand) are allowed until 15:00 MYT, when the stall closes.
+- Replies to a worker's own tap (START, Understand) are sent whenever the tap comes.
 - `DEMO_IGNORE_WINDOW=true` skips the briefing-window and work-hours checks even with real keys (the opt-in and 24-hour free-form checks stay on). Every WhatsApp send logs a warning while it is on. Use it for the demo only.
 - In mock mode (no `WA_TOKEN`) nothing is sent, so these time checks are skipped and the demo can trigger the crons at any time.
 - `POST /api/feedback/:id/approve` sends on WhatsApp only when live credentials are set, the worker is opted in, it is inside the briefing window and the worker's 24-hour window is open. Otherwise it returns `waLink` (a `wa.me` link) and sets `status: "sent"`.

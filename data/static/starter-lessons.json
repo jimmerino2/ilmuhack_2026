@@ -4,7 +4,12 @@
     "title": "Hygiene kit",
     "titleTranslations": {
       "en": "Hygiene kit",
-      "ms": "Kit kebersihan"
+      "ms": "Kit kebersihan",
+      "bn": "স্বাস্থ্যবিধি কিট",
+      "id": "Perlengkapan Kebersihan",
+      "my": "သန့်ရှင်းရေး ပစ္စည်းများ",
+      "ne": "सरसफाइ किट",
+      "zh": "衛生裝備"
     },
     "category": "hygiene",
     "sourceText": "Stall Profile: §4 Hygiene and appearance; Phones",
@@ -19,7 +24,12 @@
         "icon": "😷",
         "translations": {
           "en": "Wear your mask.",
-          "ms": "Pakai pelitup muka anda."
+          "ms": "Pakai pelitup muka anda.",
+          "bn": "মাস্ক পরুন।",
+          "id": "Pakai masker Anda.",
+          "my": "မျက်နှာဖုံး (Mask) တပ်ပါ။",
+          "ne": "मास्क लगाउनुहोस्।",
+          "zh": "佩戴口罩"
         }
       },
       {
@@ -28,7 +38,12 @@
         "icon": "🧤",
         "translations": {
           "en": "Wear your gloves.",
-          "ms": "Pakai sarung tangan anda."
+          "ms": "Pakai sarung tangan anda.",
+          "bn": "গ্লাভস পরুন।",
+          "id": "Pakai sarung tangan Anda.",
+          "my": "လက်အိတ် (Gloves) စွပ်ပါ။",
+          "ne": "पन्जा लगाउनुहोस्।",
+          "zh": "佩戴手套"
         }
       },
       {
@@ -37,7 +52,12 @@
         "icon": "🥼",
         "translations": {
           "en": "Wear your apron.",
-          "ms": "Pakai apron anda."
+          "ms": "Pakai apron anda.",
+          "bn": "অ্যাপ্রন পরুন।",
+          "id": "Pakai celemek Anda.",
+          "my": "အပရွန် (Apron) ဝတ်ပါ။",
+          "ne": "एप्रन लगाउनुहोस्।",
+          "zh": "穿上圍裙"
         }
       },
       {
@@ -46,7 +66,12 @@
         "icon": "🥾",
         "translations": {
           "en": "Wear your shoe covers.",
-          "ms": "Pakai penutup kasut anda."
+          "ms": "Pakai penutup kasut anda.",
+          "bn": "জুতার কভার পরুন।",
+          "id": "Pakai penutup sepatu Anda.",
+          "my": "ဖိနပ်အိတ် (Shoe cover) စွပ်ပါ။",
+          "ne": "जुत्ताको कभर लगाउनुहोस्।",
+          "zh": "穿上鞋套"
         }
       },
       {
@@ -55,7 +80,12 @@
         "icon": "🧢",
         "translations": {
           "en": "Wear your cap or head cover.",
-          "ms": "Pakai topi atau penutup kepala anda."
+          "ms": "Pakai topi atau penutup kepala anda.",
+          "bn": "টুপি বা হেড কভার পরুন।",
+          "id": "Pakai topi atau penutup kepala.",
+          "my": "ဦးထုပ် သို့မဟုတ် ခေါင်းစွပ် ဆောင်းပါ။",
+          "ne": "टोपी वा टाउको छोप्ने लगाउनुहोस्।",
+          "zh": "戴上帽子或頭套"
         }
       },
       {
@@ -64,7 +94,12 @@
         "icon": "📵",
         "translations": {
           "en": "Do not use your phone while working.",
-          "ms": "Jangan guna telefon semasa bekerja."
+          "ms": "Jangan guna telefon semasa bekerja.",
+          "bn": "কাজ করার সময় ফোন ব্যবহার করবেন না।",
+          "id": "Jangan gunakan ponsel saat bekerja.",
+          "my": "အလုပ်ချိန်တွင် ဖုန်းမသုံးရပါ။",
+          "ne": "काम गर्दा फोन नचलाउनुहोस्।",
+          "zh": "工作時請勿使用手機"
         }
       },
       {
@@ -73,7 +108,12 @@
         "icon": "📞",
         "translations": {
           "en": "Quick calls only.",
-          "ms": "Panggilan ringkas sahaja."
+          "ms": "Panggilan ringkas sahaja.",
+          "bn": "শুধুমাত্র জরুরি কল করুন।",
+          "id": "Hanya untuk panggilan cepat.",
+          "my": "ဖုန်းခေါ်ဆိုမှု အမြန်သာ ပြုလုပ်ပါ။",
+          "ne": "छिटो कल मात्र गर्नुहोस्।",
+          "zh": "僅限快速通話"
         }
       }
     ],
@@ -85,7 +125,12 @@
     "title": "Blue cup + clip serving",
     "titleTranslations": {
       "en": "Blue cup + clip serving",
-      "ms": "Hidangan cawan biru + klip"
+      "ms": "Hidangan cawan biru + klip",
+      "bn": "নীল কাপ এবং ক্লিপ পরিবেশন পদ্ধতি",
+      "id": "Sistem Penyajian Cawan Biru + Klip",
+      "my": "အပြာရောင်ခွက်နှင့် ကလစ်ဖြင့် ဝန်ဆောင်မှုပေးရန်",
+      "ne": "निलो कप र क्लिप सेवा",
+      "zh": "藍色杯子與夾子服務"
     },
     "category": "serving",
     "sourceText": "Stall Profile: §4 Serving system; Pricing; Payment",
@@ -100,7 +145,12 @@
         "icon": "🔵",
         "translations": {
           "en": "Each blue cup has a number.",
-          "ms": "Setiap cawan biru ada nombor."
+          "ms": "Setiap cawan biru ada nombor.",
+          "bn": "প্রতিটি নীল কাপে একটি নম্বর আছে।",
+          "id": "Setiap cawan biru ada nombor.",
+          "my": "အပြာရောင်ခွက်တိုင်းတွင် နံပါတ်တစ်ခုစီပါရှိသည်",
+          "ne": "प्रत्येक निलो कपमा नम्बर हुन्छ।",
+          "zh": "每個藍色杯子都有編號"
         }
       },
       {
@@ -109,7 +159,12 @@
         "icon": "📎",
         "translations": {
           "en": "The clip on the plate shows the cup number.",
-          "ms": "Klip pada pinggan menunjukkan nombor cawan."
+          "ms": "Klip pada pinggan menunjukkan nombor cawan.",
+          "bn": "প্লেটের ক্লিপটি কাপের নম্বর নির্দেশ করে।",
+          "id": "Klip pada pinggan tunjuk nombor cawan.",
+          "my": "ပန်းကန်ပေါ်ရှိ ကလစ်သည် ခွက်နံပါတ်ကို ပြသည်",
+          "ne": "प्लेटको क्लिपले कप नम्बर देखाउँछ।",
+          "zh": "盤上夾子顯示杯子編號"
         }
       },
       {
@@ -118,7 +173,12 @@
         "icon": "🍽️",
         "translations": {
           "en": "Serve the dish to that cup number.",
-          "ms": "Hidangkan makanan ke nombor cawan itu."
+          "ms": "Hidangkan makanan ke nombor cawan itu.",
+          "bn": "সঠিক নম্বরযুক্ত কাপে খাবার পরিবেশন করুন।",
+          "id": "Hidang makanan ikut nombor cawan.",
+          "my": "ထိုခွက်နံပါတ်သို့ ဟင်းလျာကို ပို့ပေးပါ",
+          "ne": "त्यो नम्बरको कपमा खाना पस्कनुहोस्।",
+          "zh": "按編號送餐"
         }
       },
       {
@@ -127,7 +187,12 @@
         "icon": "🏷️",
         "translations": {
           "en": "Check the price clip on the plate.",
-          "ms": "Semak klip harga pada pinggan."
+          "ms": "Semak klip harga pada pinggan.",
+          "bn": "প্লেটের প্রাইস ক্লিপটি পরীক্ষা করুন।",
+          "id": "Semak klip harga pada pinggan.",
+          "my": "ပန်းကန်ပေါ်ရှိ ဈေးနှုန်းကလစ်ကို စစ်ဆေးပါ",
+          "ne": "प्लेटको मूल्य क्लिप जाँच गर्नुहोस्।",
+          "zh": "檢查盤上價格夾"
         }
       },
       {
@@ -136,7 +201,12 @@
         "icon": "🗣️",
         "translations": {
           "en": "Tell the owner: cash or e-wallet.",
-          "ms": "Beritahu pemilik: tunai atau e-dompet."
+          "ms": "Beritahu pemilik: tunai atau e-dompet.",
+          "bn": "মালিককে জানান: নগদ নাকি ই-ওয়ালেট।",
+          "id": "Beritahu pemilik: tunai atau e-dompet.",
+          "my": "ငွေသား သို့မဟုတ် e-wallet ဖြစ်ကြောင်း ပိုင်ရှင်အားပြောပါ",
+          "ne": "मालिकलाई नगद वा ई-वालेट भन्नुहोस्।",
+          "zh": "告知老闆現金或電子錢包"
         }
       },
       {
@@ -145,7 +215,12 @@
         "icon": "💰",
         "translations": {
           "en": "Collect the amount on the price clip.",
-          "ms": "Ambil jumlah pada klip harga."
+          "ms": "Ambil jumlah pada klip harga.",
+          "bn": "প্রাইস ক্লিপ অনুযায়ী টাকা সংগ্রহ করুন।",
+          "id": "Kutip bayaran ikut klip harga.",
+          "my": "ဈေးနှုန်းကလစ်ပါ ငွေပမာဏကို ကောက်ခံပါ",
+          "ne": "मूल्य क्लिप अनुसार पैसा लिनुहोस्।",
+          "zh": "收取價格夾上的金額"
         }
       },
       {
@@ -154,7 +229,12 @@
         "icon": "🔔",
         "translations": {
           "en": "Listen to the soundbox for the amount received.",
-          "ms": "Dengar soundbox untuk jumlah yang diterima."
+          "ms": "Dengar soundbox untuk jumlah yang diterima.",
+          "bn": "সাউন্ডবক্সের পেমেন্ট অ্যামাউন্ট শুনুন।",
+          "id": "Dengar jumlah bayaran pada soundbox.",
+          "my": "Soundbox မှ ငွေပမာဏကို နားထောင်ပါ",
+          "ne": "साउन्डबक्सको भुक्तानी रकम सुन्नुहोस्।",
+          "zh": "聽收款機確認金額"
         }
       }
     ],
@@ -166,7 +246,12 @@
     "title": "Look-alike dishes",
     "titleTranslations": {
       "en": "Look-alike dishes",
-      "ms": "Hidangan yang nampak serupa"
+      "ms": "Hidangan yang nampak serupa",
+      "bn": "খাবারের নাম খেয়াল করুন",
+      "id": "Panduan Hidangan Serupa",
+      "my": "အသွင်တူဟင်းလျာများ",
+      "ne": "समान देखिने परिकारहरू",
+      "zh": "相似菜餚提醒"
     },
     "category": "serving",
     "sourceText": "Stall Profile: §5 Training hotspots; §2 Main menu",
@@ -181,7 +266,12 @@
         "icon": "🍗",
         "translations": {
           "en": "滑雞 Sliced Chicken: smooth sliced chicken.",
-          "ms": "滑雞 Sliced Chicken: ayam hirisan yang licin."
+          "ms": "滑雞 Sliced Chicken: ayam hirisan yang licin.",
+          "bn": "滑雞 Sliced Chicken: মসৃণ স্লাইস করা মুরগি।",
+          "id": "滑雞 Sliced Chicken: ayam hiris licin.",
+          "my": "滑雞 Sliced Chicken: အသားလွှာ အပျော့",
+          "ne": "滑雞 Sliced Chicken: चिल्लो स्लाइस गरिएको कुखुरा।",
+          "zh": "滑雞 Sliced Chicken：滑嫩雞肉片"
         }
       },
       {
@@ -190,7 +280,12 @@
         "icon": "🥢",
         "translations": {
           "en": "雞絲 Shredded Chicken: shredded chicken.",
-          "ms": "雞絲 Shredded Chicken: ayam carik."
+          "ms": "雞絲 Shredded Chicken: ayam carik.",
+          "bn": "雞絲 Shredded Chicken: কুচি করা মুরগি।",
+          "id": "雞絲 Shredded Chicken: ayam carik.",
+          "my": "雞絲 Shredded Chicken: အသားမျှင်",
+          "ne": "雞絲 Shredded Chicken: टुक्रा पारिएको कुखुरा।",
+          "zh": "雞絲 Shredded Chicken：雞肉絲"
         }
       },
       {
@@ -199,7 +294,12 @@
         "icon": "⚠️",
         "translations": {
           "en": "滑雞 and 雞絲 are different dishes.",
-          "ms": "滑雞 dan 雞絲 ialah hidangan berbeza."
+          "ms": "滑雞 dan 雞絲 ialah hidangan berbeza.",
+          "bn": "滑雞 এবং 雞絲 আলাদা খাবার।",
+          "id": "滑雞 dan 雞絲 adalah hidangan berbeza.",
+          "my": "滑雞 နှင့် 雞絲 သည် မတူညီသော ဟင်းလျာများဖြစ်သည်",
+          "ne": "滑雞 र 雞絲 फरक परिकार हुन्।",
+          "zh": "滑雞 與 雞絲 是不同菜餚"
         }
       },
       {
@@ -208,7 +308,12 @@
         "icon": "🦐",
         "translations": {
           "en": "鮮蝦 Prawn: fresh prawn.",
-          "ms": "鮮蝦 Prawn: udang segar."
+          "ms": "鮮蝦 Prawn: udang segar.",
+          "bn": "鮮蝦 Prawn: তাজা চিংড়ি।",
+          "id": "鮮蝦 Prawn: udang segar.",
+          "my": "鮮蝦 Prawn: ပုစွန်လတ်ဆတ်",
+          "ne": "鮮蝦 Prawn: ताजा झिंगे माछा।",
+          "zh": "鮮蝦 Prawn：新鮮蝦仁"
         }
       },
       {
@@ -217,7 +322,12 @@
         "icon": "🥟",
         "translations": {
           "en": "蝦雲吞 Prawn Wantan: prawn wantan.",
-          "ms": "蝦雲吞 Prawn Wantan: wantan udang."
+          "ms": "蝦雲吞 Prawn Wantan: wantan udang.",
+          "bn": "蝦雲吞 Prawn Wantan: চিংড়ির ওয়ানটান।",
+          "id": "蝦雲吞 Prawn Wantan: wantan udang.",
+          "my": "蝦雲吞 Prawn Wantan: ပုစွန်ဝမ်တန်",
+          "ne": "蝦雲吞 Prawn Wantan: झिंगे माछाको वन्टन।",
+          "zh": "蝦雲吞 Prawn Wantan：蝦肉雲吞"
         }
       },
       {
@@ -226,7 +336,12 @@
         "icon": "⚠️",
         "translations": {
           "en": "鮮蝦 and 蝦雲吞 are different dishes.",
-          "ms": "鮮蝦 dan 蝦雲吞 ialah hidangan berbeza."
+          "ms": "鮮蝦 dan 蝦雲吞 ialah hidangan berbeza.",
+          "bn": "鮮蝦 এবং 蝦雲吞 আলাদা খাবার।",
+          "id": "鮮蝦 dan 蝦雲吞 adalah hidangan berbeza.",
+          "my": "鮮蝦 နှင့် 蝦雲吞 သည် မတူညီသော ဟင်းလျာများဖြစ်သည်",
+          "ne": "鮮蝦 र 蝦雲吞 फरक परिकार हुन्।",
+          "zh": "鮮蝦 與 蝦雲吞 是不同菜餚"
         }
       },
       {
@@ -235,7 +350,12 @@
         "icon": "🔢",
         "translations": {
           "en": "Dishes 3, 4, 5 differ by one ingredient.",
-          "ms": "Hidangan 3, 4, 5 berbeza satu bahan."
+          "ms": "Hidangan 3, 4, 5 berbeza satu bahan.",
+          "bn": "৩, ৪, ৫ নম্বর খাবারে একটি উপাদানের পার্থক্য আছে।",
+          "id": "Hidangan 3, 4, 5 berbeza satu bahan.",
+          "my": "နံပါတ် ၃၊ ၄၊ ၅ ဟင်းလျာများ ပါဝင်ပစ္စည်း တစ်ခုကွာသည်",
+          "ne": "परिकार ३, ४, ५ मा एक सामग्री फरक छ।",
+          "zh": "第3、4、5號餐僅差一種配料"
         }
       },
       {
@@ -244,7 +364,12 @@
         "icon": "👀",
         "translations": {
           "en": "Check the dish name on the menu.",
-          "ms": "Semak nama hidangan pada menu."
+          "ms": "Semak nama hidangan pada menu.",
+          "bn": "মেনুতে খাবারের নাম মিলিয়ে দেখুন।",
+          "id": "Semak nama hidangan pada menu.",
+          "my": "မီနူးရှိ ဟင်းလျာအမည်ကို စစ်ဆေးပါ",
+          "ne": "मेनुमा परिकारको नाम जाँच गर्नुहोस्।",
+          "zh": "請核對菜單上的菜名"
         }
       }
     ],
@@ -256,7 +381,12 @@
     "title": "Vegetable prep",
     "titleTranslations": {
       "en": "Vegetable prep",
-      "ms": "Penyediaan sayur"
+      "ms": "Penyediaan sayur",
+      "bn": "শাকসবজি প্রস্তুত করা",
+      "ne": "तरकारी तयारी",
+      "id": "Persiapan Sayur",
+      "my": "ဟင်းသီးဟင်းရွက် ပြင်ဆင်ခြင်း",
+      "zh": "蔬菜準備"
     },
     "category": "prep",
     "sourceText": "Stall Profile: §4 Foreign staff: prep",
@@ -271,7 +401,12 @@
         "icon": "🧤",
         "translations": {
           "en": "Wear your gloves during prep.",
-          "ms": "Pakai sarung tangan semasa penyediaan."
+          "ms": "Pakai sarung tangan semasa penyediaan.",
+          "bn": "প্রস্তুতির সময় গ্লাভস পরুন।",
+          "ne": "तयारी गर्दा पन्जा लगाउनुहोस्।",
+          "id": "Pakai sarung tangan saat persiapan.",
+          "my": "ပြင်ဆင်ချိန်တွင် လက်အိတ် ဝတ်ဆင်ပါ။",
+          "zh": "準備時請戴手套"
         }
       },
       {
@@ -280,7 +415,12 @@
         "icon": "🥬",
         "translations": {
           "en": "Wash the vegetables.",
-          "ms": "Basuh sayur."
+          "ms": "Basuh sayur.",
+          "bn": "শাকসবজি ধুয়ে ফেলুন।",
+          "ne": "तरकारी धुनुहोस्।",
+          "id": "Cuci sayuran.",
+          "my": "ဟင်းသီးဟင်းရွက်များကို ဆေးကြောပါ။",
+          "zh": "清洗蔬菜"
         }
       },
       {
@@ -289,7 +429,12 @@
         "icon": "🔪",
         "translations": {
           "en": "Cut the vegetables.",
-          "ms": "Potong sayur."
+          "ms": "Potong sayur.",
+          "bn": "শাকসবজি কেটে নিন।",
+          "ne": "तरकारी काट्नुहोस्।",
+          "id": "Potong sayuran.",
+          "my": "ဟင်းသီးဟင်းရွက်များကို လှီးဖြတ်ပါ။",
+          "zh": "切蔬菜"
         }
       }
     ],
@@ -301,7 +446,12 @@
     "title": "Poultry prep",
     "titleTranslations": {
       "en": "Poultry prep",
-      "ms": "Penyediaan unggas"
+      "ms": "Penyediaan unggas",
+      "bn": "পোল্ট্রি প্রস্তুতি",
+      "id": "Persiapan Ayam",
+      "my": "ကြက်သားပြင်ဆင်ခြင်း",
+      "ne": "कुखुराको मासु तयारी",
+      "zh": "家禽處理"
     },
     "category": "prep",
     "sourceText": "Stall Profile: §4 Foreign staff: prep",
@@ -315,7 +465,12 @@
         "icon": "🧤",
         "translations": {
           "en": "Wear your gloves during prep.",
-          "ms": "Pakai sarung tangan semasa penyediaan."
+          "ms": "Pakai sarung tangan semasa penyediaan.",
+          "zh": "處理時請戴手套",
+          "my": "ပြင်ဆင်ချိန်တွင် လက်အိတ်ဝတ်ပါ။",
+          "ne": "तयारी गर्दा पन्जा लगाउनुहोस्।",
+          "id": "Pakai sarung tangan saat persiapan.",
+          "bn": "প্রস্তুতির সময় গ্লাভস পরুন।"
         }
       },
       {
@@ -324,7 +479,12 @@
         "icon": "🍗",
         "translations": {
           "en": "Wash the poultry.",
-          "ms": "Basuh unggas."
+          "ms": "Basuh unggas.",
+          "zh": "清洗家禽",
+          "my": "ကြက်သားကို ဆေးကြောပါ။",
+          "ne": "कुखुराको मासु धुनुहोस्।",
+          "id": "Cuci ayam.",
+          "bn": "পোল্ট্রি ধুয়ে নিন।"
         }
       },
       {
@@ -333,7 +493,12 @@
         "icon": "🔪",
         "translations": {
           "en": "Cut the poultry.",
-          "ms": "Potong unggas."
+          "ms": "Potong unggas.",
+          "zh": "切家禽",
+          "my": "ကြက်သားကို လှီးဖြတ်ပါ။",
+          "ne": "कुखुराको मासु काट्नुहोस्।",
+          "id": "Potong ayam.",
+          "bn": "পোল্ট্রি কেটে নিন।"
         }
       }
     ],
@@ -345,7 +510,12 @@
     "title": "Cleaning",
     "titleTranslations": {
       "en": "Cleaning",
-      "ms": "Pembersihan"
+      "ms": "Pembersihan",
+      "bn": "পরিষ্কার-পরিচ্ছন্নতা",
+      "id": "Pembersihan",
+      "my": "သန့်ရှင်းရေး",
+      "ne": "सरसफाइ",
+      "zh": "清潔"
     },
     "category": "cleaning",
     "sourceText": "Stall Profile: §4 Foreign staff: washing and cleaning",
@@ -360,7 +530,12 @@
         "icon": "🍽️",
         "translations": {
           "en": "Wash used plates.",
-          "ms": "Basuh pinggan yang telah digunakan."
+          "ms": "Basuh pinggan yang telah digunakan.",
+          "bn": "ব্যবহৃত প্লেটগুলো ধুয়ে ফেলুন।",
+          "id": "Cuci piring bekas pakai.",
+          "my": "အသုံးပြုပြီးသား ပန်းကန်များကို ဆေးကြောပါ။",
+          "ne": "प्रयोग गरिएका प्लेटहरू धुनुहोस्।",
+          "zh": "清洗使用過的盤子。"
         }
       },
       {
@@ -369,7 +544,12 @@
         "icon": "🥤",
         "translations": {
           "en": "Wash used blue cups.",
-          "ms": "Basuh cawan biru yang telah digunakan."
+          "ms": "Basuh cawan biru yang telah digunakan.",
+          "bn": "ব্যবহৃত নীল কাপগুলো ধুয়ে ফেলুন।",
+          "id": "Cuci cangkir bernomor biru.",
+          "my": "အသုံးပြုပြီးသား အပြာရောင်ခွက်များကို ဆေးကြောပါ။",
+          "ne": "प्रयोग गरिएका निलो कपहरू धुनुहोस्।",
+          "zh": "清洗使用過的藍色杯子。"
         }
       },
       {
@@ -378,7 +558,12 @@
         "icon": "🧽",
         "translations": {
           "en": "Clean your work area.",
-          "ms": "Bersihkan kawasan kerja anda."
+          "ms": "Bersihkan kawasan kerja anda.",
+          "bn": "আপনার কাজের জায়গা পরিষ্কার রাখুন।",
+          "id": "Bersihkan area kerja Anda.",
+          "my": "မိမိလုပ်ငန်းခွင်ကို သန့်ရှင်းပါ။",
+          "ne": "आफ्नो काम गर्ने ठाउँ सफा गर्नुहोस्।",
+          "zh": "清潔你的工作區域。"
         }
       }
     ],

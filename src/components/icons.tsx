@@ -102,6 +102,29 @@ export const TrashIcon = (p: IconProps) => (
     <path d="M10 11v5M14 11v5" />
   </Stroke>
 );
+export const EyeIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </Stroke>
+);
+export const QuestionIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M8.5 8.5a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3" />
+    <path d="M12 18.5h.01" />
+  </Stroke>
+);
+export const SunIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19" />
+  </Stroke>
+);
+export const MoonIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+  </Stroke>
+);
 export const PlusIcon = (p: IconProps) => (
   <Stroke {...p}>
     <path d="M12 5v14M5 12h14" />
@@ -217,16 +240,6 @@ export const CATEGORY_STYLE: Record<LessonCategory, { color: string; Icon: IconC
   serving: { color: "#B0352A", Icon: ServeIcon, label: "Serving" },
   other: { color: "#5C4A3E", Icon: DotsIcon, label: "Other" },
 };
-
-const MISTAKE_ICON: Record<string, IconComp> = {
-  wrong_customer: ServeIcon,
-  wrong_price: TagIcon,
-  wrong_dish: BowlIcon,
-  hygiene: HandIcon,
-  prep: KnifeIcon,
-  cleaning: BottleIcon,
-};
-export const mistakeIcon = (id: string): IconComp => MISTAKE_ICON[id] ?? DotsIcon;
 
 export function CategoryTile({
   category,

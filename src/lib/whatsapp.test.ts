@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  demoIgnoreWindow, FALLBACK, inboundWindowOpen, inBriefingWindow, inReplyHours, sendTemplateOrFallback,
+  demoIgnoreWindow, FALLBACK, inboundWindowOpen, inBriefingWindow, inReplyHours, sendBriefingPrompt, sendTemplateOrFallback,
 } from "./whatsapp";
 
 // Instants chosen in UTC; MYT is UTC+8.
@@ -49,6 +49,30 @@ describe("24 h inbound window", () => {
   });
 });
 
+describe("sendBriefingPrompt", () => {
+  const worker = { phone: "60123456789", name: "Ali", language: "ms" as const };
+  async function sent(lastInboundAt?: string) {
+    const bodies: string[] = [];
+    vi.stubEnv("WA_TOKEN", "t");
+    vi.stubEnv("WA_PHONE_NUMBER_ID", "1");
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+      bodies.push(init.body);
+      return new Response(JSON.stringify({ messages: [{ id: "m1" }] }), { status: 200 });
+    }));
+    await sendBriefingPrompt({ ...worker, lastInboundAt }, "https://x/b/t");
+    return bodies.join();
+  }
+
+  it("asks in the worker's language, without the link, inside the 24 h window", async () => {
+    const body = await sent(new Date().toISOString());
+    expect(body).toContain("Selamat pagi Ali");
+    expect(body).not.toContain("https://x/b/t");
+  });
+  it("uses the approved template outside it", async () => {
+    expect(await sent()).toContain("work_briefing_ready");
+  });
+});
+
 describe("template fallback", () => {
   // First call (template) fails like an unapproved template; any later call succeeds.
   function stubMeta() {
@@ -65,19 +89,18 @@ describe("template fallback", () => {
   }
   const opts = (windowOpen: boolean) => ({
     to: "60123456789",
-    template: "work_briefing_ready",
-    params: ["Ali", "https://x/b/t"],
+    template: "staff_briefing_signup",
+    params: ["Ali"],
     windowOpen,
-    fallback: FALLBACK.briefing("Ali", "https://x/b/t"),
+    fallback: FALLBACK.invite("Ali"),
   });
 
-  it("sends the hardcoded text with a START button when the window is open", async () => {
+  it("sends the hardcoded text with a YES button when the window is open", async () => {
     const bodies = stubMeta();
     const res = await sendTemplateOrFallback(opts(true));
     expect(res.fallback).toBe(true);
     expect(bodies[1].type).toBe("interactive");
-    expect(JSON.stringify(bodies[1])).toContain("https://x/b/t");
-    expect(JSON.stringify(bodies[1])).toContain('"id":"START"');
+    expect(JSON.stringify(bodies[1])).toContain('"id":"YES"');
   });
   it("rethrows when the window is closed", async () => {
     stubMeta();

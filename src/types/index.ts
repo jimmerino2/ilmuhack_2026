@@ -199,6 +199,7 @@ export interface StallProfile {
   operations: string[];
   trainingHotspots: string[];
   openQuestions: string[];
+  briefingTime?: string; // "HH:MM" MYT, set by PUT /api/stall/times; default 06:45
   approvedAt?: string; // set by PUT /api/stall/profile
 }
 
@@ -207,4 +208,4 @@ export interface StallFile {
   menu: MenuItem[];
 }
 
-export type StoredProfile = StallProfile & { id: "profile" };
+export type StoredProfile = StallProfile & { id: "profile"; menu?: MenuItem[] }; // menu: set by PUT /api/stall/menu

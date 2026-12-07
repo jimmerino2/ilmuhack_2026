@@ -2,19 +2,19 @@
   {
     "id": "wrong_customer",
     "category": "serving",
-    "label": "Wrong customer",
+    "label": "Serving",
     "lessonId": "l_cup_clip"
   },
   {
     "id": "wrong_price",
     "category": "pricing",
-    "label": "Wrong price",
+    "label": "Pricing",
     "lessonId": "l_cup_clip"
   },
   {
     "id": "wrong_dish",
     "category": "serving",
-    "label": "Wrong dish",
+    "label": "Serving",
     "lessonId": "l_lookalike"
   },
   {
@@ -26,7 +26,7 @@
   {
     "id": "prep",
     "category": "prep",
-    "label": "Prep",
+    "label": "Food prep",
     "lessonId": "l_veg_prep"
   },
   {

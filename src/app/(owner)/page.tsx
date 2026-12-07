@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { addDays, daysBetween, today } from "@/lib/dates";
-import { CategoryTile, CATEGORY_STYLE, CheckIcon, ChevronDown, ClockIcon, NextDayIcon, PrevDayIcon } from "@/components/icons";
+import { CategoryTile, CATEGORY_STYLE, CheckIcon, ChevronDown, ClockIcon, EyeIcon, NextDayIcon, PrevDayIcon, QuestionIcon } from "@/components/icons";
 import { useAction, useLoad, useOwner } from "@/components/owner/OwnerProvider";
 import {
   Avatar,
@@ -12,6 +12,7 @@ import {
   ErrorBox,
   fmtDay,
   fmtTime,
+  fmtWeekday,
   Header,
   lastDays,
   Loading,
@@ -39,8 +40,14 @@ export default function TodayPage() {
     [now],
   );
 
+  // Which days, today included, already have briefings made.
+  const upcoming = useLoad(
+    () => Promise.all(nextDays(now).map((d) => api<BriefingRow[]>(`/api/briefings?date=${d}`))).then((x) => x.flat()),
+    [now],
+  );
+
   const active = (workers.data ?? []).filter((w) => w.active);
-  const error = workers.error ?? lessons.error ?? pins.error ?? dayBriefings.error ?? recent.error ?? dashboard.error;
+  const error = workers.error ?? lessons.error ?? pins.error ?? dayBriefings.error ?? recent.error ?? upcoming.error ?? dashboard.error;
 
   return (
     <main className="mm-main">
@@ -55,6 +62,9 @@ export default function TodayPage() {
         briefings={dayBriefings.data}
         workers={active}
       />
+      {lessons.data && pins.data && upcoming.data && (
+        <WeekAhead now={now} selected={date} onPick={setDate} lessons={lessons.data} pins={pins.data} briefings={upcoming.data} />
+      )}
 
       <ErrorBox error={error} />
 
@@ -98,57 +108,115 @@ function greeting(): string {
   return h < 12 ? "Good morning, Boss" : h < 18 ? "Good afternoon, Boss" : "Good evening, Boss";
 }
 
-// Today's send control for one worker, shown in the briefing row. Mock mode links to wa.me instead.
+const nextDays = (from: string) => Array.from({ length: 7 }, (_, i) => addDays(from, i));
+
+// Today and the 6 days after. Green: briefings are made, or a lesson is picked. Yellow: nothing set yet.
+function WeekAhead({
+  now,
+  selected,
+  onPick,
+  lessons,
+  pins,
+  briefings,
+}: {
+  now: string;
+  selected: string;
+  onPick: (date: string) => void;
+  lessons: Lesson[];
+  pins: Pin[];
+  briefings: BriefingRow[];
+}) {
+  const published = new Set(lessons.map((l) => l.id));
+  const isSet = (d: string) =>
+    briefings.some((b) => b.date === d) || pins.some((p) => p.dateFrom <= d && d <= p.dateTo && published.has(p.lessonId));
+  return (
+    <div className="mm-card" role="group" aria-label="Today and the next 6 days" style={{ flexDirection: "row", gap: 6, padding: 10 }}>
+      {nextDays(now).map((d) => {
+        const set = isSet(d);
+        const label = `${fmtDay(d)}: ${set ? "briefing set" : "no briefing set"}`;
+        return (
+          <button
+            key={d}
+            type="button"
+            aria-label={label}
+            title={label}
+            aria-current={d === selected ? "date" : undefined}
+            onClick={() => onPick(d)}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              height: 46,
+              borderRadius: 10,
+              border: d === selected ? "2.5px solid var(--soy)" : "2.5px solid transparent",
+              background: set ? "var(--ok)" : "#F2C230",
+              color: set ? "#fff" : "#4F3B06",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 0,
+              font: "inherit",
+              fontWeight: 800,
+              lineHeight: 1.15,
+              cursor: "pointer",
+            }}
+          >
+            <span style={{ fontSize: 11 }}>{fmtWeekday(d).slice(0, 3)}</span>
+            <span style={{ fontSize: 15 }}>{Number(d.slice(8))}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Today's send / resend control for one worker, shown in the briefing row.
 function SendAction({ worker, briefing }: { worker: WorkerWithStatus; briefing?: BriefingRow }) {
-  const { api, mock } = useOwner();
+  const { api } = useOwner();
   const { busy, error, run } = useAction();
-  const [outcome, setOutcome] = useState<{ sent: boolean; reason?: string; waShareLink: string }>();
+  const [blocked, setBlocked] = useState<string>();
   if (!worker.optedIn) return <Pill tone="neutral">Not joined</Pill>;
   if (!briefing) return null;
-  // Links and buttons sit inside <summary>: stop the click from also folding the row open.
-  const stop = (e: MouseEvent) => e.stopPropagation();
-  if (outcome && !outcome.sent) {
-    return (
-      <a className="mm-link-btn wa" href={outcome.waShareLink} target="_blank" rel="noopener" title={`Not sent: ${outcome.reason}`} onClick={stop}>
-        Send by hand
-      </a>
-    );
-  }
-  if (briefing.status !== "not_sent" || outcome?.sent) return null;
-  if (mock.whatsapp && briefing.waShareLink) {
-    return (
-      <a className="mm-link-btn wa" href={briefing.waShareLink} target="_blank" rel="noopener" onClick={stop}>
-        Send on WhatsApp
-      </a>
-    );
-  }
+  const again = briefing.status !== "not_sent";
   const send = (e: MouseEvent) => {
+    // The button sits inside <summary>: don't also fold the row.
     e.preventDefault();
+    setBlocked(undefined);
     run("send", async () => {
-      const r = await api<{ sent: boolean; reason?: string; waShareLink: string }>(
-        `/api/briefings/${encodeURIComponent(briefing.id)}/send`,
+      const r = await api<{ sent: boolean; reason?: string }>(
+        `/api/briefings/${encodeURIComponent(briefing.id)}/${again ? "resend" : "send"}`,
         { method: "POST" },
       );
-      setOutcome(r);
+      if (!r.sent) setBlocked(r.reason);
     });
   };
+  const problem = error ?? (blocked && `Not sent: ${blocked}`);
   return (
-    <button type="button" className="mm-link-btn wa" disabled={!!busy} onClick={send} title={error}>
-      {busy ? "Sending…" : error ? "Retry send" : "Send"}
-    </button>
+    <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", maxWidth: 160 }}>
+      <button type="button" className="mm-link-btn wa" disabled={!!busy} onClick={send}>
+        {busy ? "Sending…" : again ? "Resend" : "Send"}
+      </button>
+      {problem && (
+        <span role="status" style={{ fontSize: 11, lineHeight: 1.25, textAlign: "right", color: "var(--muted)" }}>
+          {problem}
+        </span>
+      )}
+    </span>
   );
 }
 
 // This week's mistakes, by type.
 function MistakesThisWeek({ dashboard }: { dashboard: Dashboard }) {
   if (dashboard.mistakesThisWeek.length === 0) return null;
+  const counts = new Map<string, number>();
+  for (const m of dashboard.mistakesThisWeek) counts.set(m.label, (counts.get(m.label) ?? 0) + m.count);
   return (
     <>
       <span className="mm-label">Mistakes this week</span>
       <div className="mm-card" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 12 }}>
-        {dashboard.mistakesThisWeek.map((m) => (
-          <Pill key={m.mistakeTypeId} tone="bad">
-            {m.label} × {m.count}
+        {[...counts].map(([label, count]) => (
+          <Pill key={label} tone="bad">
+            {label} × {count}
           </Pill>
         ))}
       </div>
@@ -288,7 +356,7 @@ function BriefingDay({
               {PICKER.map((c) => {
                 const badge = badgeFor(c);
                 const count = ofCat(c).length;
-                const label = `${CATEGORY_STYLE[c].label}${count ? (count > 1 ? ` (${count} lessons, choose)` : "") : " (no published lessons)"}`;
+                const label = `${CATEGORY_STYLE[c].label}${count ? ` (${count} ${count > 1 ? "lessons, choose" : "lesson"})` : " (no published lessons)"}`;
                 return (
                   <button
                     key={c}
@@ -305,7 +373,7 @@ function BriefingDay({
                     <span style={{ position: "relative", display: "flex" }}>
                       {badge && <StateBadge sent={badge === "sent"} />}
                       <CategoryTile category={c} size={44} radius={14} iconSize={24} />
-                      {count > 1 && <CountDot n={count} />}
+                      {count > 0 && <CountDot n={count} />}
                     </span>
                   </button>
                 );
@@ -368,7 +436,7 @@ function BriefingDay({
   );
 }
 
-// Small number on a type tile: how many lessons it holds (so the owner knows a chooser opens).
+// Small number on a type tile: how many published lessons it holds.
 function CountDot({ n }: { n: number }) {
   return (
     <span
@@ -607,6 +675,25 @@ function StateBadge({ sent }: { sent: boolean }) {
   );
 }
 
+// Green tick: understood. Red ?: didn't understand. Yellow eye: sent, waiting to be read.
+// Grey clock: not sent yet.
+function StatusIcon({ briefing }: { briefing: BriefingRow }) {
+  const { label, tone } = briefingBadge(briefing);
+  const [Icon, background, color] =
+    tone === "ok"
+      ? [CheckIcon, "var(--ok)", "#fff"]
+      : tone === "bad"
+        ? [QuestionIcon, "var(--chilli)", "#fff"]
+        : tone === "warn"
+          ? [EyeIcon, "#F2C230", "#4F3B06"]
+          : [ClockIcon, "var(--line-2)", "var(--muted)"];
+  return (
+    <span role="img" aria-label={label} title={label} style={{ width: 28, height: 28, flexShrink: 0, borderRadius: 14, background, color, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <Icon size={17} strokeWidth={2.6} />
+    </span>
+  );
+}
+
 function WorkerHistory({
   worker,
   rows,
@@ -619,17 +706,11 @@ function WorkerHistory({
   now: string;
 }) {
   const todays = rows.find((b) => b.date === now);
-  const todayText = todays ? briefingBadge(todays).label.toLowerCase() : "none";
   return (
     <details open>
       <summary style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", minHeight: 44, cursor: "pointer", listStyle: "none" }}>
         <Avatar name={worker.name} size={36} state={avatarState(todays?.status)} />
-        <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 1 }}>
-          <span style={{ fontSize: 15, fontWeight: 800 }}>{worker.name}</span>
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>
-            {rows.length} briefing{rows.length === 1 ? "" : "s"} · Today: {todayText}
-          </span>
-        </span>
+        <span style={{ flex: 1, fontSize: 15, fontWeight: 800 }}>{worker.name}</span>
         <SendAction worker={worker} briefing={todays} />
         <span className="chev" style={{ display: "flex" }}>
           <ChevronDown size={18} color="#6B5345" strokeWidth={2.6} />
@@ -639,7 +720,6 @@ function WorkerHistory({
         {rows.length === 0 && <span className="mm-sub">No briefings this week.</span>}
         {rows.map((b) => {
           const lesson = lessons.find((l) => l.id === b.lessonId);
-          const badge = briefingBadge(b);
           return (
             <Link key={b.id} href={`/briefings/${b.lessonId}`} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, textDecoration: "none", color: "var(--soy)" }}>
               <CategoryTile category={lesson?.category ?? "other"} />
@@ -650,7 +730,7 @@ function WorkerHistory({
                   {b.sentAt ? ` · ${fmtTime(b.sentAt)}` : ""}
                 </span>
               </span>
-              <Pill tone={badge.tone}>{badge.label}</Pill>
+              <StatusIcon briefing={b} />
             </Link>
           );
         })}

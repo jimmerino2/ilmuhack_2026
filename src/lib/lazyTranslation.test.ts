@@ -16,16 +16,21 @@ vi.mock("@/lib/ai/translateSteps", () => ({
 }));
 
 const { generateBriefings, workerView } = await import("./briefings");
-const { translateLessonTo } = await import("./lessons");
+const { listLessons, translateLessonTo } = await import("./lessons");
 const store = await import("./store");
 
 const DAY = "2026-12-08";
 let dir: string;
-beforeAll(() => {
+beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), "stallmate-lazy-"));
   vi.spyOn(process, "cwd").mockReturnValue(dir);
   vi.stubEnv("STORE_DRIVER", "file");
   vi.stubEnv("LLM_API_KEY", "fake-key"); // live mode, so lazy translation runs
+  // The starters ship fully translated: keep only en + ms so there is something left to translate.
+  const keep = (t: Partial<Record<Lang, string>>) => ({ en: t.en, ms: t.ms });
+  for (const l of await listLessons()) {
+    await store.upsert("lessons", { ...l, titleTranslations: keep(l.titleTranslations), steps: l.steps.map((s) => ({ ...s, translations: keep(s.translations) })) });
+  }
 });
 afterAll(() => {
   vi.restoreAllMocks();

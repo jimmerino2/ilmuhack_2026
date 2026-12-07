@@ -16,7 +16,8 @@ describe("speakableLesson", () => {
     expect(l.steps[0].text).toBe(cup.steps[0].translations.ms);
   });
   it("falls back to the English text with an English voice when a translation is missing", () => {
-    const l = speakableLesson(cup, "bn"); // starters have en + ms only
+    const untranslated = { ...cup, titleTranslations: {}, steps: cup.steps.map((s) => ({ ...s, translations: {} })) };
+    const l = speakableLesson(untranslated, "bn");
     expect(l.speak).toEqual({ text: cup.title, lang: "en-US" });
     expect(l.steps[1].speak.lang).toBe("en-US");
   });
