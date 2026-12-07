@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Calls every P0 endpoint on a running server (default http://localhost:3000).
-#   OWNER_TOKEN=secret bash scripts/smoke.sh
-# Needs the server started with the same OWNER_TOKEN. Works in mock mode (no AI keys).
+# Calls every P0 endpoint on a running server.
+#   OWNER_TOKEN=secret bash scripts/smoke.sh                                  # http://localhost:3000
+#   BASE_URL=https://your-app.vercel.app OWNER_TOKEN=secret bash scripts/smoke.sh
+# OWNER_TOKEN must match the server's. Works in mock mode (no AI keys).
+# It writes test data (a deactivated "Smoke" worker, one lesson) to whichever server you point it at.
 set -u
-BASE="${BASE:-http://localhost:3000}"
+BASE="${BASE_URL:-http://localhost:3000}"
+BASE="${BASE%/}"
 TOKEN="${OWNER_TOKEN:-}"
 [ -z "$TOKEN" ] && { echo "Set OWNER_TOKEN (same value as the server)"; exit 2; }
 
