@@ -357,3 +357,55 @@ with glare or handwriting. Use `MENU_IMAGE=<photo> pnpm ai-check` once a photo e
 - **draftFeedback:** "doing a great job keeping up your streak these past two days. Please double-check the
   blue numbered cups and clips to ensure every plate reaches the correct table." The streak (2) and mistake
   (wrong customer) are from the log; the cup/clip tip is the profile's serving system. Grounded.
+
+## Final quality fixes (7 Dec 2026, night), then FEATURE FREEZE
+
+### 1. Dish names: both menu names, everywhere (decisions)
+- A menu dish is the (`nameZh`, `nameEn`) pair exactly as in `stall.json`. Any step or translation that
+  mentions a dish by either name must contain **both**, canonically `怡保滑雞飯 Ipoh Chicken Rice`. Detection is
+  longest-name-first (so "Shredded Chicken Hor Fun" isn't read as "Chicken Hor Fun") and case-insensitive for
+  English; the required form is exact.
+- Ingredient words that aren't menu items (滑雞, 雞絲, 鮮蝦, 蝦雲吞) are **not** dishes. They keep the old rule
+  (Chinese + the English after it, verbatim in translations). Mapping 滑雞 to one dish would be wrong, because it's
+  in three.
+- Order: check → one retry with the names spelled out → **deterministic rewrite** from stall.json.
+  - English: the mention becomes the canonical pair.
+  - Translations: the missing name goes next to the present one, or the pair is appended in parentheses.
+  - This replaces both earlier fallbacks (dropping the zh copy, reverting a translation to English).
+- A full dish name counts as one word for the 10-word limit, so required names can't fail a step.
+
+### 2. Grounding self-check
+- One cheap call per generated lesson and per starter lesson. It returns, per step, the supporting evidence and
+  any unsupported detail. Each detail becomes "Step N mentions X. Is that right?". Steps are never edited,
+  and a failed check is skipped and logged.
+- **Run 1 showed false positives:** with the first prompt (a bare list of claims), the model "flagged" whole steps
+  copied straight from the instruction ("Step 1 mentions Give each customer a blue numbered cup"). Fix:
+  evidence first, details of at most 6 words, and step echoes ignored in code. Run 2 was clean (below).
+- Cost: +1 call per lesson (~2.1k input tokens, mostly the profile; ~1.2 s, run in parallel for starters).
+
+### 3. draftProfile asks only about missing or ⚠ facts
+- Fill order is now answers → menu → existing profile, and the model may only ask about fields still empty or marked ⚠/needsConfirm.
+
+### ai-check results (2 real runs used: run 1 found the self-check misfire, run 2 after the fix)
+- **draftProfile questions: 8 → 6.** `services`, `contact` and `ownerLanguages` are now filled from the profile
+  (before: left empty and asked about). The 6 left are exactly the profile's own ⚠ open questions: opening time,
+  Prawn Hor Fun RM 13, range portions, workers' languages, lunch boxes, the 森森 poster typo.
+- **Look-alike lesson (starter 4, run 2):** "Compare 滑雞河粉 Chicken Hor Fun and 雞絲河粉 Shredded Chicken Hor Fun." /
+  "Compare 鮮蝦河粉 Prawn Hor Fun and 蝦雲吞河粉 Prawn Wantan Hor Fun." Both are exact menu pairs, they differ only by the
+  look-alike ingredient, and the zh copy carries the same pairs.
+  - Run 1, before the starter prompt fix, paired 怡保滑雞飯 Ipoh Chicken Rice with 雞絲河粉 Shredded Chicken Hor Fun. The
+    names were correct but it wasn't a look-alike pair, which the self-check flagged.
+  - A separate starter (2) now teaches the ingredient words 滑雞/雞絲, 鮮蝦/蝦雲吞 using the profile's own descriptions.
+- **"Tray"-type catches by the self-check (run 2):**
+  - Starter 3 "Place numbered cup on the table." → "Step 1 mentions on the table. Is that right?" Correct: the
+    profile never says where the cup goes.
+  - Cup lesson "Clip the price tag on the plate." → "Step 3 mentions price tag." Fair: the profile says price
+    *clip*, not tag.
+  - No false flags on steps taken from the instruction.
+  - Missed: starter 6 put "Wash vegetables and poultry during prep" into the Cleaning lesson. That's supported
+    by the profile, just the wrong lesson; out of scope for a fact check.
+- **readMenu on the real photo: not measured.** `docs/menu.jpg` still doesn't exist, and I didn't re-use the synthetic render.
+- Everything else passed: English steps + zh copy + sourceLang zh for the Chinese instruction, dish names in
+  bn/ne/ms, parseMistake, grounding of the feedback.
+
+**FEATURE FREEZE from here: bug fixes only.**
