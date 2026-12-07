@@ -1,7 +1,8 @@
 // Meta WhatsApp Cloud API wrapper. With no WA_TOKEN / WA_PHONE_NUMBER_ID it only logs (mock mode).
 import { isDemo } from "./demo";
 import { nowHM } from "./dates";
-import type { Briefing } from "@/types";
+import { briefingReady } from "./waText";
+import type { Briefing, Worker } from "@/types";
 
 // Graph API version is configurable so it can follow Meta's latest without a code change.
 const API_VERSION = () => process.env.WA_API_VERSION || "v23.0";
@@ -80,15 +81,9 @@ async function post(payload: Record<string, unknown>): Promise<WaResult> {
   return { mock: false, id: body.messages?.[0]?.id };
 }
 
-// Hardcoded copies of the two templates, sent as free-form text with a reply button when the
+// A hardcoded copy of the invite template, sent as free-form text with a reply button when the
 // template send fails (e.g. Meta hasn't approved it yet). Button ids match what whatsappFlow expects.
 export const FALLBACK = {
-  briefing: (name: string, link: string) => ({
-    body: `Good morning ${name}! Your 1-minute StallMate briefing for today is ready: ${link}
-
-Tap START or open the link.`,
-    button: { id: "START", title: "START" },
-  }),
   invite: (name: string) => ({
     body: `Hi ${name}! Miao Miao Chicken Rice sends a 1-minute training briefing every morning on WhatsApp. Tap YES to join.`,
     button: { id: "YES", title: "YES" },
@@ -111,6 +106,19 @@ export async function sendTemplateOrFallback(opts: {
     console.warn(`[whatsapp] template ${opts.template} failed, sending text fallback:`, e instanceof Error ? e.message : e);
     return { ...(await sendButtons(opts.to, opts.fallback.body, [opts.fallback.button])), fallback: true };
   }
+}
+
+// The morning message. Inside the 24 h window we can write it ourselves, in the worker's language.
+// Outside it Meta only allows the approved template, whose wording and language are set there.
+export async function sendBriefingPrompt(
+  worker: Pick<Worker, "phone" | "name" | "language" | "lastInboundAt">,
+  link: string,
+): Promise<WaResult> {
+  if (!inboundWindowOpen(worker.lastInboundAt)) {
+    return sendTemplate(worker.phone, TEMPLATES.briefing(), TEMPLATE_LANG(), [worker.name, link]);
+  }
+  const { body, button } = briefingReady(worker.language, worker.name);
+  return sendButtons(worker.phone, body, [button]);
 }
 
 // Template messages work outside the 24 h window. `bodyParams` fill {{1}}, {{2}}...

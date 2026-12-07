@@ -4,19 +4,19 @@ import { z } from "zod";
 import { ApiError } from "./api";
 import { today } from "./dates";
 import { generateBriefings, markUnderstood, startBriefing, todaysBriefingFor } from "./briefings";
-import { localizeLesson, requireLesson } from "./lessons";
+import { ensureTranslations, localizeLesson, requireLesson } from "./lessons";
 import { confirmMistake, deleteMistake, parseAndDraftMistake, saveClosingCheck } from "./mistakes";
 import { hygieneItems, mistakeTypes } from "./static";
 import * as store from "./store";
 import { getTimes } from "./stall";
 import {
-  downloadMedia, freeformWindowOpen, inReplyHours,
+  downloadMedia, freeformWindowOpen,
   sendAudio, sendButtons, sendImage, sendText,
 } from "./whatsapp";
-import { absoluteUrl, audioLink, briefingLink } from "./urls";
+import { absoluteUrl, audioLink } from "./urls";
 import { transcribe } from "@/lib/ai/transcribe";
 import { ttsSupports } from "@/lib/ai/tts";
-import { isOptInReply, joinConfirmedText } from "./waText";
+import { briefingMessage, isOptInReply, joinConfirmedText } from "./waText";
 import type { Worker } from "@/types";
 
 // ---- payload shape (only the parts we use; Meta sends a lot more) ----
@@ -86,16 +86,12 @@ async function handleWorker(worker: Worker, action: string): Promise<void> {
     if (!b) return;
     const { message } = await markUnderstood(b.token, action === "UNDERSTOOD");
     const open = freeformWindowOpen(await store.getAll("briefings"), worker.id);
-    if (open && (await withinWorkHours())) await sendText(worker.phone, message);
+    if (open) await sendText(worker.phone, message);
   }
 }
 
-async function withinWorkHours(): Promise<boolean> {
-  const { briefingTime, close } = await getTimes();
-  return inReplyHours(new Date(), briefingTime, close);
-}
-
-// START: hygiene list, each step as text/image, one audio, then the two buttons.
+// START: the whole briefing in one message with the two buttons. Pictures and audio can't be
+// part of a text message, so they follow only when the lesson has them.
 async function sendBriefingPack(worker: Worker): Promise<void> {
   let briefing = await todaysBriefingFor(worker.id);
   if (!briefing) {
@@ -104,26 +100,29 @@ async function sendBriefingPack(worker: Worker): Promise<void> {
   }
   if (!briefing) return;
   await startBriefing(briefing.token); // opens the 24 h window
-  if (!(await withinWorkHours())) return; // never message after work hours
 
   const lang = worker.language;
+  // The worker's language may have changed since the briefing was generated.
+  await ensureTranslations([{ lessonId: briefing.lessonId, lang }]);
   const lesson = localizeLesson(await requireLesson(briefing.lessonId), lang);
-  const link = briefingLink(briefing.token);
   const to = worker.phone;
 
-  const checklist = hygieneItems.map((h) => `${h.icon} ${pick(h.labels, lang)}`).join("\n");
-  await sendText(to, `☀️ ${lesson.title}\n\n${checklist}`);
-
-  for (const s of lesson.steps) {
-    const text = `${s.icon ?? "▪️"} ${s.stepNo}. ${s.text}`;
-    if (s.imageUrl) await sendImage(to, absoluteUrl(s.imageUrl), text);
-    else await sendText(to, text);
-  }
-  if (ttsSupports(lang)) await sendAudio(to, audioLink(lesson.id, "all", lang, lesson.updatedAt ?? lesson.createdAt));
-  await sendButtons(to, `🔗 ${link}`, [
+  const checklist = hygieneItems.map((h) => ({ icon: h.icon, label: pick(h.labels, lang) }));
+  const text = briefingMessage(lesson.title, checklist, lesson.steps);
+  const buttons = [
     { id: "UNDERSTOOD", title: pick(BTN.understood, lang) },
     { id: "DONT_UNDERSTAND", title: pick(BTN.dont, lang) },
-  ]);
+  ];
+  const extras = lesson.steps.filter((s) => s.imageUrl);
+  const audio = ttsSupports(lang);
+  // A button message holds 1024 characters. Buttons go last, after any pictures and audio.
+  const oneMessage = text.length <= 1024 && !extras.length && !audio;
+  if (!oneMessage) {
+    await sendText(to, text);
+    for (const s of extras) await sendImage(to, absoluteUrl(s.imageUrl!), `${s.stepNo}. ${s.text}`);
+    if (audio) await sendAudio(to, audioLink(lesson.id, "all", lang, lesson.updatedAt ?? lesson.createdAt));
+  }
+  await sendButtons(to, oneMessage ? text : `☀️ ${lesson.title}`, buttons);
 }
 
 // ---- owner ----

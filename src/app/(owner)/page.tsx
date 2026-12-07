@@ -170,44 +170,38 @@ function WeekAhead({
   );
 }
 
-// Today's send control for one worker, shown in the briefing row. Mock mode links to wa.me instead.
+// Today's send / resend control for one worker, shown in the briefing row.
 function SendAction({ worker, briefing }: { worker: WorkerWithStatus; briefing?: BriefingRow }) {
-  const { api, mock } = useOwner();
+  const { api } = useOwner();
   const { busy, error, run } = useAction();
-  const [outcome, setOutcome] = useState<{ sent: boolean; reason?: string; waShareLink: string }>();
+  const [blocked, setBlocked] = useState<string>();
   if (!worker.optedIn) return <Pill tone="neutral">Not joined</Pill>;
   if (!briefing) return null;
-  // Links and buttons sit inside <summary>: stop the click from also folding the row open.
-  const stop = (e: MouseEvent) => e.stopPropagation();
-  if (outcome && !outcome.sent) {
-    return (
-      <a className="mm-link-btn wa" href={outcome.waShareLink} target="_blank" rel="noopener" title={`Not sent: ${outcome.reason}`} onClick={stop}>
-        Send by hand
-      </a>
-    );
-  }
-  if (briefing.status !== "not_sent" || outcome?.sent) return null;
-  if (mock.whatsapp && briefing.waShareLink) {
-    return (
-      <a className="mm-link-btn wa" href={briefing.waShareLink} target="_blank" rel="noopener" onClick={stop}>
-        Send on WhatsApp
-      </a>
-    );
-  }
+  const again = briefing.status !== "not_sent";
   const send = (e: MouseEvent) => {
+    // The button sits inside <summary>: don't also fold the row.
     e.preventDefault();
+    setBlocked(undefined);
     run("send", async () => {
-      const r = await api<{ sent: boolean; reason?: string; waShareLink: string }>(
-        `/api/briefings/${encodeURIComponent(briefing.id)}/send`,
+      const r = await api<{ sent: boolean; reason?: string }>(
+        `/api/briefings/${encodeURIComponent(briefing.id)}/${again ? "resend" : "send"}`,
         { method: "POST" },
       );
-      setOutcome(r);
+      if (!r.sent) setBlocked(r.reason);
     });
   };
+  const problem = error ?? (blocked && `Not sent: ${blocked}`);
   return (
-    <button type="button" className="mm-link-btn wa" disabled={!!busy} onClick={send} title={error}>
-      {busy ? "Sending…" : error ? "Retry send" : "Send"}
-    </button>
+    <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", maxWidth: 160 }}>
+      <button type="button" className="mm-link-btn wa" disabled={!!busy} onClick={send}>
+        {busy ? "Sending…" : again ? "Resend" : "Send"}
+      </button>
+      {problem && (
+        <span role="status" style={{ fontSize: 11, lineHeight: 1.25, textAlign: "right", color: "var(--muted)" }}>
+          {problem}
+        </span>
+      )}
+    </span>
   );
 }
 

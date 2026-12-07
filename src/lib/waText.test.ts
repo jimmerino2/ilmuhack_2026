@@ -1,5 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { isOptInReply, joinConfirmedText } from "./waText";
+import { briefingMessage, briefingReady, isOptInReply, joinConfirmedText } from "./waText";
+
+describe("briefingMessage", () => {
+  it("puts the checklist and steps in one message", () => {
+    expect(briefingMessage("Kit", [{ icon: "😷", label: "Mask" }], [{ stepNo: 1, text: "Wear it.", icon: "😷" }])).toBe(
+      "☀️ Kit\n\n😷 Mask\n\n😷 1. Wear it.",
+    );
+  });
+});
+
+describe("briefingReady", () => {
+  it("asks in the worker's language, with no link and a START button WhatsApp accepts", () => {
+    for (const lang of ["en", "ms", "zh", "bn", "ne", "my", "id"] as const) {
+      const m = briefingReady(lang, "Ali");
+      expect(m.body).toContain("Ali");
+      expect(m.body).not.toContain("http");
+      expect(m.button.id).toBe("START");
+      expect(m.button.title.length).toBeLessThanOrEqual(20);
+    }
+    expect(briefingReady("ms", "Ali").body).toContain("Selamat pagi");
+  });
+});
 
 describe("joinConfirmedText with the owner's briefing time", () => {
   it("writes it in the language's own digits", () => {
