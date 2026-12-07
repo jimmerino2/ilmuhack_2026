@@ -74,6 +74,7 @@ interface Worker {
   language: Lang; startDate: string;
   optedIn: boolean; active: boolean;
   createdAt?: string;                            // set by the store on insert
+  lastInboundAt?: string;                        // last WhatsApp message from the worker; opens the 24 h free-form window
 }
 
 interface LessonStep {
@@ -155,7 +156,7 @@ interface FeedbackDraft {
 | P0 | POST | `/api/workers` | `{ name, phone, language, startDate? }` | `Worker` |
 | P0 | PATCH | `/api/workers/:id` | partial `Worker` | `Worker` |
 | P1 | DELETE | `/api/workers/:id` | – | `{ deleted: true }`. Also deletes the worker's briefings, mistakes and feedback. To keep history, PATCH `{ active: false }` instead |
-| P1 | POST | `/api/workers/:id/invite` | – | `{ sent, mock, reason?, waLink }`. Sends the invite template (`WA_TEMPLATE_INVITE`, default `staff_briefing_signup`; param `{{1}}` = name) when live, the worker isn't opted in yet, and it's work hours (6:30–15:00 MYT, or `DEMO_IGNORE_WINDOW`). `waLink` is always returned: a `wa.me/<worker>` link with the invite text in the worker's language. If `WA_BOT_PHONE` is set, the text links to the bot chat with "YES" typed, so the reply reaches the bot, not the owner's phone |
+| P1 | POST | `/api/workers/:id/invite` | – | `{ sent, mock, reason?, waLink }`. Sends the invite template (`WA_TEMPLATE_INVITE`, default `staff_briefing_signup`; param `{{1}}` = name) when live, the worker isn't opted in yet, and it's work hours (6:30–15:00 MYT, or `DEMO_IGNORE_WINDOW`). Same text fallback as briefings (YES button, `fallback: true`) if the template fails inside the 24 h window. `waLink` is always returned: a `wa.me/<worker>` link with the invite text in the worker's language. If `WA_BOT_PHONE` is set, the text links to the bot chat with "YES" typed, so the reply reaches the bot, not the owner's phone |
 
 ### 4.3 Lessons (owner)
 | P | Method | Path | Body / query | Returns |
@@ -183,7 +184,7 @@ interface FeedbackDraft {
 |---|---|---|---|---|---|
 | P0 | POST | `/api/briefings/generate` | owner or cron | `{ date? }` | `Briefing[]`. **Idempotent**: one per worker per date; existing ones are returned unchanged. **Lazy translation:** each day's picked lesson is translated into the worker's language if it isn't yet (one LLM call per missing lesson × language, saved to the lesson, then never again). A failed translation is logged and that briefing shows the English source; generate never fails because of it. Skipped in mock mode, so no fake text is saved |
 | P0 | GET | `/api/briefings` | owner | `?date=` | `Briefing[]` + `workerName`, `lessonTitle`, `status`, `link` (full `/b/<token>` URL), `waShareLink` (`wa.me/<phone>?text=…` greeting + link in the worker's language) |
-| P1 | POST | `/api/briefings/:id/send` | owner | – | `{ sent, mock, reason?, link, waShareLink, briefing }`. Sends the briefing template (`WA_TEMPLATE_BRIEFING`, default `work_briefing_ready`) to that worker now (opted in, briefing window or `DEMO_IGNORE_WINDOW`) and sets `sentAt`. Mock mode sends nothing and leaves `sentAt` unset; use `waShareLink`. Briefing ids contain `:`; raw or percent-encoded both work |
+| P1 | POST | `/api/briefings/:id/send` | owner | – | `{ sent, mock, reason?, link, waShareLink, briefing }`. Sends the briefing template (`WA_TEMPLATE_BRIEFING`, default `work_briefing_ready`) to that worker now (opted in, briefing window or `DEMO_IGNORE_WINDOW`) and sets `sentAt`. If the template send fails (e.g. not approved yet) and the worker messaged us in the last 24 h (`lastInboundAt`), the same message goes out as hardcoded text with a START button and the response has `fallback: true`. Mock mode sends nothing and leaves `sentAt` unset; use `waShareLink`. Briefing ids contain `:`; raw or percent-encoded both work |
 | P0 | GET | `/api/b/:token` | token | – | worker view (below) |
 | P0 | POST | `/api/b/:token/start` | token | – | sets `startedAt` |
 | P0 | POST | `/api/b/:token/hygiene` | token | `{ items: { [itemId]: boolean } }` | `Briefing` |
