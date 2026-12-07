@@ -34,7 +34,7 @@ export async function createBriefingVideo(briefingId: string, force = false) {
     throw new ApiError("CONFLICT", "The briefing lesson must be published before generating its video", 409);
   }
   if (!perfectCorpVideoEnabled()) {
-    if (briefing.video) throw new ApiError("AI_ERROR", "PERFECTCORP_API_KEY is required to replace this video task", 503);
+    if (briefing.video) throw new ApiError("AI_ERROR", "YOUCAM_API_KEY is required to replace this video task", 503);
     return publicTask(briefing, undefined, true);
   }
   const taskId = await createPerfectCorpVideo(lesson, stall);
@@ -53,7 +53,7 @@ export async function pollBriefingVideo(briefingId: string) {
   const briefing = getBriefingOrThrow(await store.getById("briefings", briefingId));
   if (!briefing.video) throw notFound("Video task");
   if (!perfectCorpVideoEnabled()) {
-    throw new ApiError("AI_ERROR", "PERFECTCORP_API_KEY is required to check this video task", 503);
+    throw new ApiError("AI_ERROR", "YOUCAM_API_KEY is required to check this video task", 503);
   }
 
   const result = await getPerfectCorpVideo(briefing.video.taskId);

@@ -37,7 +37,7 @@ const statusResponseSchema = z.object({
 export type ProviderVideoStatus = "running" | "success" | "error";
 
 export function perfectCorpVideoEnabled(): boolean {
-  return !!process.env.PERFECTCORP_API_KEY?.trim();
+  return !!process.env.YOUCAM_API_KEY?.trim();
 }
 
 // The provider accepts one prompt, so include the full fact source and the required grounding
@@ -64,8 +64,8 @@ export function buildBriefingVideoPrompt(lesson: Lesson, stall: StallFile): stri
 }
 
 function apiKey(): string {
-  const key = process.env.PERFECTCORP_API_KEY?.trim();
-  if (!key) throw new ApiError("AI_ERROR", "PERFECTCORP_API_KEY is not configured", 503);
+  const key = process.env.YOUCAM_API_KEY?.trim();
+  if (!key) throw new ApiError("AI_ERROR", "YOUCAM_API_KEY is not configured", 503);
   return key;
 }
 

@@ -38,11 +38,11 @@ Copy `.env.example` to `.env` (local) or set the same names in Vercel. For the d
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | from Vercel's Upstash integration | Redis store (or the `UPSTASH_REDIS_REST_*` pair) |
 | `STORE_PREFIX` | `prod` (Vercel), `dev` (local against the same Redis) | keeps environments apart |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | your OpenAI-compatible gateway | lessons, translation, mistake parsing; empty = mock AI |
-| `PERFECTCORP_API_KEY` | Perfect Corp YouCam Video Generator V2.0 | briefing lesson videos; empty = mock mode |
+| `YOUCAM_API_KEY` | Perfect Corp YouCam Video Generator V2.0 | briefing lesson videos; empty = mock mode |
 | `APP_URL` | the public URL | `/b/<token>` and `wa.me` links (falls back to `https://$VERCEL_URL`) |
 | `DEMO_IGNORE_WINDOW` | `true` only while demoing live WhatsApp | skips the 6:30–7:30 / work-hours checks |
 
-To generate a real local sample video, set `PERFECTCORP_API_KEY` in `.env.local` and run `pnpm create-video-sample`. The MP4 is written to `/private/tmp/stallmate-briefing-video-sample.mp4` by default.
+To generate a real local sample video, set `YOUCAM_API_KEY` in `.env.local` and run `pnpm create-video-sample`. The MP4 is written to `/private/tmp/stallmate-briefing-video-sample.mp4` by default.
 
 Leave the STT/TTS/WhatsApp keys empty. Voice is browser speech and the keyboard mic, and briefings are shared
 through `wa.me` links. `GET /api/health` shows what is live and what is mock.

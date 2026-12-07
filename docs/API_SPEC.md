@@ -182,7 +182,7 @@ interface FeedbackDraft {
 | P0 | POST | `/api/briefings/generate` | owner or cron | `{ date? }` | `Briefing[]`. **Idempotent**: one per worker per date; existing ones are returned unchanged. **Lazy translation:** each day's picked lesson is translated into the worker's language if it isn't yet (one LLM call per missing lesson × language, saved to the lesson, then never again). A failed translation is logged and that briefing shows the English source; generate never fails because of it. Skipped in mock mode, so no fake text is saved |
 | P0 | GET | `/api/briefings` | owner | `?date=` | `Briefing[]` + `workerName`, `lessonTitle`, `status`, `link` (full `/b/<token>` URL), `waShareLink` (`wa.me/<phone>?text=…` greeting + link in the worker's language) |
 | P1 | POST | `/api/briefings/:id/send` | owner | – | `{ sent, mock, reason?, link, waShareLink, briefing }`. Sends `daily_briefing_ready` to that worker now (opted in, briefing window or `DEMO_IGNORE_WINDOW`) and sets `sentAt`. Mock mode sends nothing and leaves `sentAt` unset; use `waShareLink`. Briefing ids contain `:`; raw or percent-encoded both work |
-| P2 | POST | `/api/briefings/:id/video` | owner | `{ force?: boolean }` | Starts a 5-second, vertical Perfect Corp video from the briefing's published lesson. Returns `{ briefingId, date, lessonId, taskId, taskStatus, videoUrl, mock }`; `taskStatus` is `running`, `success`, `error` or `mock`. Repeat requests reuse and refresh the existing task; `{ force: true }` starts a new one. With no `PERFECTCORP_API_KEY`, returns mock mode with no video URL |
+| P2 | POST | `/api/briefings/:id/video` | owner | `{ force?: boolean }` | Starts a 5-second, vertical Perfect Corp video from the briefing's published lesson. Returns `{ briefingId, date, lessonId, taskId, taskStatus, videoUrl, mock }`; `taskStatus` is `running`, `success`, `error` or `mock`. Repeat requests reuse and refresh the existing task; `{ force: true }` starts a new one. With no `YOUCAM_API_KEY`, returns mock mode with no video URL |
 | P2 | GET | `/api/briefings/:id/video` | owner | – | Polls the saved Perfect Corp task and returns the same shape. `videoUrl` is available after success and expires after two hours; provider task IDs can be queried for 24 hours |
 | P0 | GET | `/api/b/:token` | token | – | worker view (below) |
 | P0 | POST | `/api/b/:token/start` | token | – | sets `startedAt` |
@@ -385,5 +385,5 @@ WA_API_VERSION=         # optional, default v23.0
 WA_TEMPLATE_LANG=       # optional, template language code, default en
 DEMO_IGNORE_WINDOW=false # true = skip the briefing-window and work-hours checks (demo only; logs a warning on every send)
 APP_URL=                # public base URL for /b/<token> and audio links; if unset, https://$VERCEL_URL, then http://localhost:3000
-PERFECTCORP_API_KEY=    # Perfect Corp YouCam AI Video Generator V2.0 (empty = mock video task)
+YOUCAM_API_KEY=         # Perfect Corp YouCam AI Video Generator V2.0 (empty = mock video task)
 ```

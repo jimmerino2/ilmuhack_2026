@@ -10,7 +10,7 @@ const RESUME_TASK_ID = process.env.VIDEO_SAMPLE_TASK_ID?.trim();
 
 async function main() {
   if (!perfectCorpVideoEnabled()) {
-    throw new Error("Set PERFECTCORP_API_KEY in .env.local to generate the real video sample.");
+    throw new Error("Set YOUCAM_API_KEY in .env.local to generate the real video sample.");
   }
   const lesson = starterLessons.find((item) => item.id === "l_cup_clip");
   if (!lesson) throw new Error("Sample lesson l_cup_clip was not found.");
