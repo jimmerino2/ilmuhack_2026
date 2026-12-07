@@ -1,4 +1,5 @@
 // Meta WhatsApp Cloud API wrapper. With no WA_TOKEN / WA_PHONE_NUMBER_ID it only logs (mock mode).
+import { isDemo } from "./demo";
 import { nowHM } from "./dates";
 import type { Briefing } from "@/types";
 
@@ -6,7 +7,7 @@ import type { Briefing } from "@/types";
 const API_VERSION = () => process.env.WA_API_VERSION || "v23.0";
 const GRAPH = () => `https://graph.facebook.com/${API_VERSION()}`;
 
-export const isLive = () => !!process.env.WA_TOKEN && !!process.env.WA_PHONE_NUMBER_ID;
+export const isLive = () => !isDemo() && !!process.env.WA_TOKEN && !!process.env.WA_PHONE_NUMBER_ID;
 
 
 // ---- timing rules (AGENTS.md WhatsApp rules) ----

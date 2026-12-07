@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
+import { DEMO_KEY, isDemo, isDemoRequest, runAsDemo } from "./demo";
 import { StoreConfigError, StoreConflictError } from "./store";
 import type { ApiFailure, ApiSuccess, ErrorCode } from "@/types";
 
@@ -32,7 +33,7 @@ export const validation = (msg: string) => new ApiError("VALIDATION", msg, 400);
 
 // Constant-time compare. An unset secret never matches, so a missing env var
 // can't leave an endpoint open.
-function secretMatches(given: string | null, expected: string | undefined): boolean {
+export function secretMatches(given: string | null, expected: string | undefined): boolean {
   if (!given || !expected) return false;
   const a = Buffer.from(given);
   const b = Buffer.from(expected);
@@ -43,10 +44,13 @@ const unauthorized = () => fail("UNAUTHORIZED", "Unauthorized", 401);
 
 // Guards return a Response to send back, or null when the request is allowed:
 //   const denied = requireOwner(req); if (denied) return denied;
+export const ownerKey = (): string => process.env.OWNER_TOKEN || "1234";
+
 export function requireOwner(req: Request): Response | null {
-  return secretMatches(req.headers.get("x-owner-token"), process.env.OWNER_TOKEN)
-    ? null
-    : unauthorized();
+  const given = req.headers.get("x-owner-token");
+  // The demo key is only accepted inside the sandbox, so it can never reach real data.
+  const allowed = given === DEMO_KEY ? isDemo() : secretMatches(given, ownerKey());
+  return allowed ? null : unauthorized();
 }
 
 export function requireCron(req: Request): Response | null {
@@ -91,7 +95,7 @@ type Ctx = { params: Promise<Record<string, string>> };
 export function route(
   handler: (req: Request, ctx: Ctx) => Promise<Response>,
 ): (req: Request, ctx: Ctx) => Promise<Response> {
-  return async (req, ctx) => {
+  const guarded = async (req: Request, ctx: Ctx) => {
     try {
       return await handler(req, ctx);
     } catch (e) {
@@ -111,4 +115,5 @@ export function route(
       return fail("INTERNAL", "Internal error", 500);
     }
   };
+  return (req, ctx) => (isDemoRequest(req) ? runAsDemo(() => guarded(req, ctx)) : guarded(req, ctx));
 }

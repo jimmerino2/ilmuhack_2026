@@ -1,4 +1,5 @@
 // The one place public links are built (WhatsApp messages, feedback, templates).
+import { isDemo } from "./demo";
 import type { Lang } from "@/types";
 
 type Env = Record<string, string | undefined>;
@@ -22,7 +23,7 @@ export const briefingLink = (token: string, env: Env = process.env): string => a
 // Relative audio path, as returned in the worker view (same origin as the frontend).
 // `v` = lesson updatedAt: busts caches after an edit.
 export const audioPath = (lessonId: string, step: number | "all", lang: Lang, v?: string): string =>
-  `/api/audio?lesson=${encodeURIComponent(lessonId)}&step=${step}&lang=${lang}${v ? `&v=${encodeURIComponent(v)}` : ""}`;
+  `/api/audio?lesson=${encodeURIComponent(lessonId)}&step=${step}&lang=${lang}${v ? `&v=${encodeURIComponent(v)}` : ""}${isDemo() ? "&demo=1" : ""}`;
 
 // Absolute audio link, for WhatsApp (Meta fetches it from outside).
 export const audioLink = (lessonId: string, step: number | "all", lang: Lang, v?: string, env: Env = process.env): string =>

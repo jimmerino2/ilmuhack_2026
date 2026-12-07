@@ -5,6 +5,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { nanoid } from "nanoid";
 import { Redis } from "@upstash/redis";
+import { isDemo } from "./demo";
 import type {
   Briefing,
   ClosingCheck,
@@ -190,7 +191,7 @@ interface Driver {
 }
 
 // ---- file driver ----
-const RUNTIME_DIR = () => path.join(process.cwd(), "data", "runtime");
+const RUNTIME_DIR = () => path.join(process.cwd(), "data", "runtime", isDemo() ? "demo" : "");
 const filePath = (c: CollectionName) => path.join(RUNTIME_DIR(), `${c}.json`);
 
 async function loadFile(c: CollectionName): Promise<Rec[]> {
@@ -288,7 +289,7 @@ export function storePrefix(env: Env = process.env): string {
   return prefix;
 }
 
-export const redisKey = (c: CollectionName, env: Env = process.env) => `${storePrefix(env)}:${c}`;
+export const redisKey = (c: CollectionName, env: Env = process.env) => `${storePrefix(env)}${isDemo() ? "-demo" : ""}:${c}`;
 
 // Raw strings in and out: we parse JSON ourselves instead of trusting auto-deserialisation.
 let redis: Redis | undefined;

@@ -88,11 +88,12 @@ export function OwnerProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => writeToken(""), []);
   const [mock, setMock] = useState({ llm: false, whatsapp: false });
   useEffect(() => {
-    fetch("/api/health", { cache: "no-store" })
+    // The key is sent so the demo account is told WhatsApp is off.
+    fetch("/api/health", { headers: { "x-owner-token": token ?? "" }, cache: "no-store" })
       .then((r) => r.json() as Promise<ApiResponse<{ mock: { llm: boolean; whatsapp: boolean } }>>)
       .then((j) => j.ok && setMock({ llm: j.data.mock.llm, whatsapp: j.data.mock.whatsapp }))
       .catch(() => {});
-  }, []);
+  }, [token]);
 
   if (token === undefined) return <div className="mm-app" />;
   if (!token) return <SignIn />;
@@ -100,21 +101,42 @@ export function OwnerProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ api, version, refresh, signOut, mock }}>{children}</Ctx.Provider>;
 }
 
-// Checks the key with GET /api/auth/check before keeping it, so a typo shows here, not as 401s later.
+// Checks phone + key with POST /api/auth/login before keeping the key, so a typo shows here, not as 401s later.
 function SignIn() {
+  const [phone, setPhone] = useState("");
   const [value, setValue] = useState("");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string>();
 
-  async function submit() {
-    const key = value.trim();
-    if (!key) return;
+  async function openDemo() {
     setChecking(true);
     setError(undefined);
     try {
-      const res = await fetch("/api/auth/check", { headers: { "x-owner-token": key }, cache: "no-store" });
+      const res = await fetch("/api/auth/demo", { method: "POST", cache: "no-store" });
+      const json = (await res.json().catch(() => null)) as ApiResponse<{ key: string }> | null;
+      if (json?.ok) writeToken(json.data.key);
+      else setError(`Could not open the demo (HTTP ${res.status}).`);
+    } catch {
+      setError("Could not reach the server.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function submit() {
+    const key = value.trim();
+    if (!phone.trim() || !key) return;
+    setChecking(true);
+    setError(undefined);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ phone, key }),
+        cache: "no-store",
+      });
       if (res.ok) writeToken(key);
-      else setError(res.status === 401 ? "That key is not right." : `Could not check the key (HTTP ${res.status}).`);
+      else setError(res.status === 401 ? "Phone number or key is not right." : `Could not sign in (HTTP ${res.status}).`);
     } catch {
       setError("Could not reach the server.");
     } finally {
@@ -142,6 +164,16 @@ function SignIn() {
           </div>
         </div>
         <label className="mm-field">
+          <span className="mm-label">Owner phone</span>
+          <input
+            className="mm-input"
+            type="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </label>
+        <label className="mm-field">
           <span className="mm-label">Owner key</span>
           <input
             className="mm-input"
@@ -152,9 +184,14 @@ function SignIn() {
           />
         </label>
         {error && <div className="mm-error">{error}</div>}
-        <button type="submit" className="mm-btn-primary" disabled={!value.trim() || checking}>
+        <button type="submit" className="mm-btn-primary" disabled={!phone.trim() || !value.trim() || checking}>
           {checking ? "Checking…" : "Open"}
         </button>
+        {/* mm-btn-outline has flex: 1 for button rows; in this column it would stretch downwards. */}
+        <button type="button" className="mm-btn-outline" style={{ flex: "none" }} disabled={checking} onClick={() => void openDemo()}>
+          Try the demo
+        </button>
+        <span className="mm-sub">Sample workers only. No WhatsApp messages are sent.</span>
       </form>
     </div>
   );

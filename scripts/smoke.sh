@@ -50,6 +50,10 @@ else
 fi
 check "GET /api/auth/check" GET /api/auth/check
 status "GET /api/auth/check without token -> 401" 401 "$BASE/api/auth/check"
+# The success case needs the server's OWNER_PHONE, so it is covered by ownerLogin.test.ts.
+status "POST /api/auth/login with wrong details -> 401" 401 -X POST "$BASE/api/auth/login" \
+  -H "content-type: application/json" -d '{"phone":"0","key":"wrong"}'
+check "POST /api/auth/demo" POST /api/auth/demo "" none
 
 check "GET /api/stall" GET /api/stall
 check "GET /api/workers" GET /api/workers

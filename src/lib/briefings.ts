@@ -8,6 +8,7 @@ import * as store from "./store";
 import { hygieneItems, mistakeTypes } from "./static";
 import { computeStreak } from "./streak";
 import { audioPath, briefingLink } from "./urls";
+import { DEMO_TOKEN_PREFIX, isDemo } from "./demo";
 import { waShareLink } from "./share";
 import { ttsSupports } from "@/lib/ai/tts";
 import type { Briefing, Worker } from "@/types";
@@ -47,7 +48,7 @@ async function doGenerate(date: string): Promise<Briefing[]> {
     // Natural key: if another instance generated this worker's briefing first, we get theirs.
     const { item } = await store.insertIfAbsent("briefings", {
       id: `${w.id}:${date}`,
-      token: nanoid(24),
+      token: `${isDemo() ? DEMO_TOKEN_PREFIX : ""}${nanoid(24)}`,
       workerId: w.id,
       date,
       lessonId: pick.lessonId,

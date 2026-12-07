@@ -8,8 +8,9 @@ and the spec disagree, the spec wins.
 ## Basics
 
 - **Base URL:** same origin as the frontend (`/api/...`). Production: the Vercel URL.
-- **Owner auth:** send `x-owner-token: <OWNER_TOKEN>` on every owner call. Keep the token in memory or
-  `localStorage` after the owner pastes it once, and validate it with `GET /api/auth/check`.
+- **Owner auth:** send `x-owner-token: <OWNER_TOKEN>` on every owner call. Sign in once with
+  `POST /api/auth/login` `{ phone, key }` (owner phone + `OWNER_TOKEN`), then keep the key in memory or
+  `localStorage`.
 - **Worker pages** (`/b/<token>`) need no auth: the token in the URL is the credential.
 - **Envelope:** success is `{ "ok": true, "data": … }`. Failure is `{ "ok": false, "error": { "code", "message" } }`
   with codes `VALIDATION` (400), `UNAUTHORIZED` (401), `NOT_FOUND` (404), `CONFLICT` (409),

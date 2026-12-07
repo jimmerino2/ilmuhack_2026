@@ -2,6 +2,7 @@ import { nanoid } from "nanoid";
 import { ApiError, notFound, validation } from "./api";
 import { nowIso } from "./dates";
 import * as store from "./store";
+import { isDemo } from "./demo";
 import { getStallFile } from "./stall";
 import { mistakeTypes, starterLessons } from "./static";
 import { buildLesson } from "@/lib/ai/buildLesson";
@@ -16,16 +17,20 @@ import type { Lang, Lesson, LessonCategory } from "@/types";
 // Starter lessons live in data/static (read-only) but must be editable and visible to the
 // scheduler, so they are copied into the store ONCE: only when the lessons collection is
 // empty. After that a deleted starter stays deleted.
-let seeding: Promise<void> | undefined;
+const seeding = new Map<boolean, Promise<void>>(); // keyed by isDemo()
 export function seedStarters(): Promise<void> {
-  seeding ??= (async () => {
+  const demo = isDemo();
+  const running = seeding.get(demo);
+  if (running) return running;
+  const run = (async () => {
     if ((await store.getAll("lessons")).length > 0) return;
     // insertIfAbsent: two instances seeding at once must not fail on each other's rows.
     for (const l of starterLessons) await store.insertIfAbsent("lessons", l);
   })().finally(() => {
-    seeding = undefined;
+    seeding.delete(demo);
   });
-  return seeding;
+  seeding.set(demo, run);
+  return run;
 }
 
 // Starters first in track order (starterOrder ascending), then everything else by createdAt

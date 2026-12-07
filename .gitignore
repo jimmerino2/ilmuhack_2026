@@ -40,7 +40,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
-/data/runtime/*.json
+/data/runtime/**/*.json
 # real worker phone numbers: copy data/real-setup.example.json
 /data/real-setup.json
 

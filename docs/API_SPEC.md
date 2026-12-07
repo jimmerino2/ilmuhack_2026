@@ -16,7 +16,8 @@ Priority: **P0** = needed for the demo · **P1** = makes the WhatsApp flow work 
 { "ok": false, "error": { "code": "NOT_FOUND" | "VALIDATION" | "UNAUTHORIZED" | "AI_ERROR" | "CONFLICT" | "UNSUPPORTED_LANGUAGE" | "NO_TTS_PROVIDER" | "INTERNAL", "message": string } }
 ```
 
-- **Owner endpoints:** header `x-owner-token: <OWNER_TOKEN>` (from env). Keep it simple: one stall, one owner.
+- **Owner endpoints:** header `x-owner-token: <OWNER_TOKEN>` (from env). Keep it simple: one stall, one owner. `OWNER_TOKEN` defaults to `1234` when unset.
+- **Demo account:** `x-owner-token: demo` is accepted on owner endpoints but works in a separate sandbox (its own store namespace, WhatsApp always mock). Demo briefing tokens start with `demo_` and demo audio URLs carry `demo=1`.
 - **Worker endpoints:** no login. Access uses the briefing's random `token` in the URL (`/b/<token>`).
 - **Cron endpoints:** header `Authorization: Bearer <CRON_SECRET>`.
 - **WhatsApp webhook:** verified with `WA_VERIFY_TOKEN` (GET) and optionally the `x-hub-signature-256` header (POST).
@@ -135,6 +136,8 @@ interface FeedbackDraft {
 |---|---|---|---|---|
 | P0 | GET | `/api/health` | public | `{ ok, store: { driver: "file"\|"redis", ok, error? }, mock: { llm, stt, tts, whatsapp }, ttsProviders: ("openai"\|"google")[] }`. 503 if the store doesn't answer. No secrets |
 | P0 | GET | `/api/auth/check` | owner | `{ owner: true }`, or 401. Lets the frontend validate a pasted owner token |
+| P0 | POST | `/api/auth/login` | public | Body `{ phone, key }`. `{ owner: true }` when `phone` matches `OWNER_PHONE` (a leading `0` counts as `60`; spaces and symbols ignored) and `key` matches `OWNER_TOKEN`, else 401. The client then sends `key` as `x-owner-token` |
+| P0 | POST | `/api/auth/demo` | public | `{ key: "demo" }`. Seeds sample workers and today's briefings in the demo sandbox |
 
 ### 4.1 Stall (owner)
 | P | Method | Path | Body / query | Returns |
