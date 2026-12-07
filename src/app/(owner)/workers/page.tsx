@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useAnimatedClose } from "@/components/useAnimatedClose";
 import { addDays, today } from "@/lib/dates";
 import { Cat } from "@/components/Cat";
-import { CloseIcon } from "@/components/icons";
+import { Flag } from "@/components/Flag";
+import { CloseIcon, PencilIcon } from "@/components/icons";
 import { useAction, useLoad, useOwner } from "@/components/owner/OwnerProvider";
 import { usePageAction } from "@/components/owner/OwnerShell";
 import {
@@ -38,9 +39,6 @@ export default function WorkersPage() {
   const mistakes = useLoad(() => api<Mistake[]>(`/api/mistakes?from=${addDays(now, -29)}`), [now]);
   const feedback = useLoad(() => api<(FeedbackDraft & { workerName: string })[]>("/api/feedback?status=pending"), []);
   const [editing, setEditing] = useState<Worker | "new">();
-  // Approved cards stay on screen (they hold the wa.me link) but no longer count as pending.
-  const [approved, setApproved] = useState<Set<string>>(new Set());
-  const hasPending = (workerId: string) => (feedback.data ?? []).some((f) => f.workerId === workerId && !approved.has(f.id));
   usePageAction("Add worker", () => setEditing("new"));
 
   const active = (workers.data ?? []).filter((w) => w.active);
@@ -58,7 +56,7 @@ export default function WorkersPage() {
         <>
           <span className="mm-label">Feedback to approve</span>
           {feedback.data!.map((f) => (
-            <FeedbackCard key={f.id} draft={f} onApproved={() => setApproved((a) => new Set(a).add(f.id))} />
+            <FeedbackCard key={f.id} draft={f} />
           ))}
         </>
       )}
@@ -69,12 +67,10 @@ export default function WorkersPage() {
           worker={w}
           days={days}
           now={now}
-          langLabel={stall.data?.languages.find((l) => l.code === w.language)?.nativeLabel ?? w.language}
           briefings={(briefings.data ?? []).filter((b) => b.workerId === w.id)}
           mistakes={(mistakes.data ?? []).filter((m) => m.workerId === w.id && m.confirmed)}
           typeLabel={(id) => stall.data?.mistakeTypes.find((t) => t.id === id)?.label ?? id}
           onEdit={() => setEditing(w)}
-          feedbackPending={hasPending(w.id)}
         />
       ))}
       {workers.data && active.length === 0 && <div className="mm-card mm-row mm-sub">No workers yet. Tap + to add one.</div>}
@@ -86,8 +82,8 @@ export default function WorkersPage() {
               <div key={w.id} className="mm-row">
                 <Avatar name={w.name} size={36} />
                 <span style={{ flex: 1, fontWeight: 800 }}>{w.name}</span>
-                <button type="button" className="mm-link-btn" onClick={() => setEditing(w)}>
-                  Edit
+                <button type="button" className="mm-icon-btn" aria-label={`Edit ${w.name}`} title="Edit" onClick={() => setEditing(w)}>
+                  <PencilIcon size={20} />
                 </button>
               </div>
             ))}
@@ -105,22 +101,18 @@ function WorkerCard({
   worker: w,
   days,
   now,
-  langLabel,
   briefings,
   mistakes,
   typeLabel,
   onEdit,
-  feedbackPending,
 }: {
   worker: WorkerWithStatus;
   days: string[];
   now: string;
-  langLabel: string;
   briefings: BriefingRow[];
   mistakes: Mistake[];
   typeLabel: (id: string) => string;
   onEdit: () => void;
-  feedbackPending: boolean;
 }) {
   const { api } = useOwner();
   const { busy, error, run } = useAction();
@@ -129,10 +121,6 @@ function WorkerCard({
   const sendInvite = () =>
     run("invite", async () => setInvite(await api(`/api/workers/${w.id}/invite`, { method: "POST" })));
   const markJoined = () => run("join", () => api(`/api/workers/${w.id}`, { method: "PATCH", body: { optedIn: true } }));
-  const draftFeedback = () =>
-    run("feedback", async () => {
-      await api("/api/feedback/draft", { method: "POST", body: { workerId: w.id } });
-    });
   const removeMistake = (m: Mistake) =>
     confirm(`Remove "${typeLabel(m.mistakeTypeId)}" on ${fmtDay(m.date)}?`) &&
     run("mistake", () => api(`/api/mistakes/${m.id}`, { method: "DELETE" }));
@@ -145,20 +133,25 @@ function WorkerCard({
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <span style={{ fontSize: 17, fontWeight: 800 }}>{w.name}</span>
-            <Pill tone="lang">{langLabel}</Pill>
+            <Pill tone="lang">
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <Flag code={w.language} />
+                {w.language.toUpperCase()}
+              </span>
+            </Pill>
             {!w.optedIn && <Pill tone="neutral">Waiting for YES</Pill>}
           </span>
           <span style={{ fontSize: 13, color: "var(--muted)" }}>{fmtPhone(w.phone)}</span>
           <StreakLine streak={w.streak} />
         </div>
-        <button type="button" className="mm-link-btn" onClick={onEdit}>
-          Edit
+        <button type="button" className="mm-icon-btn" aria-label={`Edit ${w.name}`} title="Edit" onClick={onEdit}>
+          <PencilIcon size={20} />
         </button>
       </div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {!w.optedIn &&
-          (invite && !invite.sent ? (
+      {!w.optedIn && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {invite && !invite.sent ? (
             <a className="mm-link-btn wa" href={invite.waLink} target="_blank" rel="noopener">
               Send invite on WhatsApp
             </a>
@@ -166,16 +159,12 @@ function WorkerCard({
             <button type="button" className="mm-link-btn wa" disabled={!!busy || invite?.sent} onClick={sendInvite}>
               {busy === "invite" ? "Inviting…" : invite?.sent ? "Invite sent" : "Invite"}
             </button>
-          ))}
-        {!w.optedIn && (
+          )}
           <button type="button" className="mm-link-btn" disabled={!!busy} onClick={markJoined}>
             {busy === "join" ? "Saving…" : "They said YES"}
           </button>
-        )}
-        <button type="button" className="mm-link-btn" disabled={!!busy || feedbackPending} onClick={draftFeedback}>
-          {busy === "feedback" ? "Writing…" : feedbackPending ? "Feedback drafted ↑" : "Draft feedback"}
-        </button>
-      </div>
+        </div>
+      )}
       {invite && !invite.sent && invite.reason && <span style={{ fontSize: 13, color: "var(--muted)" }}>Not sent automatically: {invite.reason}.</span>}
       <ErrorBox error={error} />
 
@@ -240,7 +229,7 @@ function dayState(b: BriefingRow | undefined, d: string, now: string): { label: 
 }
 
 // One praise + one tip, drafted by AI. Nothing reaches the worker until the owner approves it.
-function FeedbackCard({ draft, onApproved }: { draft: FeedbackDraft & { workerName: string }; onApproved: () => void }) {
+function FeedbackCard({ draft }: { draft: FeedbackDraft & { workerName: string } }) {
   const { api, refresh } = useOwner();
   // Deleting plays the collapse first, then refetches (which removes the card for real).
   const [leaving, setLeaving] = useState(false);
@@ -269,7 +258,6 @@ function FeedbackCard({ draft, onApproved }: { draft: FeedbackDraft & { workerNa
           body: text.trim() !== draft.textSrc ? { text: text.trim() } : {},
         });
         setResult(r);
-        onApproved();
       },
       { keep: true },
     );
@@ -344,14 +332,12 @@ function WorkerSheet({ stall, worker, onClose: done }: { stall: StallData; worke
     }
   }
 
-  async function change(what: "active" | "delete") {
-    if (!worker) return;
-    if (what === "delete" && !confirm(`Remove ${worker.name}? This also deletes their briefings, mistakes and feedback.`)) return;
+  async function remove() {
+    if (!worker || !confirm(`Remove ${worker.name}? This also deletes their briefings, mistakes and feedback.`)) return;
     setBusy(true);
     setError(undefined);
     try {
-      if (what === "delete") await api(`/api/workers/${worker.id}`, { method: "DELETE" });
-      else await api(`/api/workers/${worker.id}`, { method: "PATCH", body: { active: !worker.active } });
+      await api(`/api/workers/${worker.id}`, { method: "DELETE" });
       refresh();
       onClose();
     } catch (e) {
@@ -385,29 +371,27 @@ function WorkerSheet({ stall, worker, onClose: done }: { stall: StallData; worke
         </label>
         <div className="mm-field">
           <span className="mm-label">Language</span>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-            {stall.languages.map((l) => (
-              <button key={l.code} type="button" className="mm-choice" style={{ height: 56 }} aria-pressed={language === l.code} onClick={() => setLanguage(l.code)}>
-                {l.nativeLabel}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+            {stall.languages.filter((l) => l.code !== "ne").map((l) => (
+              <button key={l.code} type="button" className="mm-choice" style={{ height: 56, flexDirection: "row", gap: 8 }} aria-pressed={language === l.code} aria-label={l.label} title={l.nativeLabel} onClick={() => setLanguage(l.code)}>
+                <Flag code={l.code} />
+                {l.code.toUpperCase()}
               </button>
             ))}
           </div>
         </div>
         {!worker && <div className="mm-note">Next, tap Invite on their card. Briefings start when they send YES on WhatsApp.</div>}
         <ErrorBox error={error} />
-        <button type="button" className="mm-btn-primary" disabled={!name.trim() || digits.length < 9 || busy} onClick={save}>
-          {busy ? "Saving…" : worker ? "Save" : "Add worker"}
-        </button>
-        {worker && (
-          <div className="mm-btn-row">
-            <button type="button" className="mm-btn-outline" style={{ flex: 1 }} disabled={busy} onClick={() => change("active")}>
-              {worker.active ? "Stopped working here" : "Working here again"}
-            </button>
-            <button type="button" className="mm-link-btn danger" disabled={busy} onClick={() => change("delete")}>
+        <div className="mm-btn-row">
+          <button type="button" className="mm-btn-primary" disabled={!name.trim() || digits.length < 9 || busy} onClick={save}>
+            {busy ? "Saving…" : worker ? "Save" : "Add worker"}
+          </button>
+          {worker && (
+            <button type="button" className="mm-link-btn danger" disabled={busy} onClick={remove}>
               Remove
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
