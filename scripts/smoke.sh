@@ -3,8 +3,9 @@
 #   OWNER_TOKEN=secret bash scripts/smoke.sh                                  # http://localhost:3000
 #   BASE_URL=https://your-app.vercel.app OWNER_TOKEN=secret bash scripts/smoke.sh
 # OWNER_TOKEN must match the server's. Works in mock mode (no AI keys).
-# It writes test data to whichever server you point it at: a deactivated worker named "Smoke",
-# one lesson tagged "[smoke]" and today's closing check (allGood: true).
+# It writes test data to whichever server you point it at: a deactivated worker named "Smoke"
+# (with a briefing and a feedback draft), one lesson tagged "[smoke]" and today's closing check
+# (allGood: true). With real AI keys it makes ~5 LLM calls (generate, publish, answer, starters, feedback).
 # Remove the worker and lesson afterwards with scripts/cleanup-smoke.sh.
 set -u
 BASE="${BASE_URL:-http://localhost:3000}"
@@ -25,12 +26,29 @@ check() {
 }
 # field <json-key>: first value of "key":"value" in $OUT
 field() { echo "$OUT" | sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" | head -1; }
+# expect <name> <fixed string>: $OUT (from the last check) must contain it
+expect() {
+  if echo "$OUT" | grep -qF -- "$2"; then echo "PASS   $1"; else echo "FAIL   $1 (missing $2)"; FAIL=1; fi
+}
+# status <name> <expected-code> <curl args...>
+status() {
+  local name="$1" want="$2"; shift 2
+  local got; got=$(curl -s -o /dev/null -w "%{http_code}" "$@")
+  [ "$got" = "$want" ] && echo "PASS $name" || { echo "FAIL $name -> $got (want $want)"; FAIL=1; }
+}
+
+check "GET /api/health" GET /api/health "" none
+expect "health lists mock flags" '"mock":{'
+check "GET /api/auth/check" GET /api/auth/check
+status "GET /api/auth/check without token -> 401" 401 "$BASE/api/auth/check"
 
 check "GET /api/stall" GET /api/stall
 check "GET /api/workers" GET /api/workers
 check "POST /api/workers" POST /api/workers "{\"name\":\"Smoke\",\"phone\":\"6019${RANDOM}${RANDOM}\",\"language\":\"en\"}"
 WID=$(field id)
 check "PATCH /api/workers/:id" PATCH "/api/workers/$WID" '{"optedIn":true}'
+check "POST /api/workers/:id/invite" POST "/api/workers/$WID/invite"
+expect "invite returns a wa.me link" '"waLink":"https://wa.me/'
 
 check "GET /api/lessons" GET "/api/lessons?status=published"
 check "GET /api/lessons/:id?lang=ms" GET "/api/lessons/l_cup_clip?lang=ms"
@@ -40,11 +58,27 @@ check "POST /api/lessons/generate" POST /api/lessons/generate '{"text":"[smoke] 
 LID=$(field id)
 check "PATCH /api/lessons/:id" PATCH "/api/lessons/$LID" '{"title":"[smoke] Smoke lesson"}'
 check "POST /api/lessons/:id/publish" POST "/api/lessons/$LID/publish"
+check "POST /api/lessons/:id/answer" POST "/api/lessons/$LID/answer" '{"answers":[{"question":"Who puts the clip on the plate?","answer":"The owner puts the clip on the plate."}]}'
+expect "answered lesson is a draft again" '"status":"draft"'
+expect "answer kept in the source text" 'Owner answers:'
+
+# Starter drafts are deleted straight away: cleanup-smoke.sh can't tell them from real ones.
+check "POST /api/onboarding/starter-lessons" POST /api/onboarding/starter-lessons '{"count":2}'
+expect "starter drafts are drafts" '"isStarter":true'
+for sid in $(echo "$OUT" | grep -o '"id":"l_[^"]*"' | cut -d'"' -f4); do
+  curl -s -X DELETE -H "x-owner-token: $TOKEN" "$BASE/api/lessons/$sid" >/dev/null
+done
 
 check "POST /api/briefings/generate" POST /api/briefings/generate '{}'
 check "GET /api/briefings" GET /api/briefings
+expect "briefings include link" '"link":"http'
+expect "briefings include waShareLink" '"waShareLink":"https://wa.me/'
 # Find the smoke worker's briefing token to exercise the worker endpoints.
-BT=$(echo "$OUT" | sed 's/},{/}\n{/g' | grep "\"workerId\":\"$WID\"" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+BROW=$(echo "$OUT" | sed 's/},{/}\n{/g' | grep "\"workerId\":\"$WID\"")
+BT=$(echo "$BROW" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+BID=$(echo "$BROW" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | head -1)
+check "POST /api/briefings/:id/send" POST "/api/briefings/$BID/send"
+expect "send returns waShareLink" '"waShareLink":"https://wa.me/'
 if [ -n "$BT" ]; then
   check "GET /api/b/:token" GET "/api/b/$BT" "" none
   check "POST /api/b/:token/start" POST "/api/b/$BT/start" "" none
@@ -61,6 +95,11 @@ check "POST /api/closing-check" POST /api/closing-check '{"allGood":true}'
 check "GET /api/dashboard" GET /api/dashboard
 check "DELETE /api/mistakes/:id" DELETE "/api/mistakes/$MID"
 
+check "POST /api/feedback/draft" POST /api/feedback/draft "{\"workerId\":\"$WID\"}"
+FID=$(field id)
+check "GET /api/feedback?status=pending" GET "/api/feedback?status=pending"
+expect "pending feedback lists the new draft" "\"id\":\"$FID\""
+
 CODE=$(curl -s -o /tmp/smoke.mp3 -w "%{http_code} %{content_type}" "$BASE/api/audio?lesson=l_cup_clip&step=1&lang=ms")
 case "$CODE" in "200 audio/mpeg") echo "PASS GET /api/audio";; *) echo "FAIL GET /api/audio -> $CODE"; FAIL=1;; esac
 
@@ -68,7 +107,7 @@ case "$CODE" in "200 audio/mpeg") echo "PASS GET /api/audio";; *) echo "FAIL GET
 CODE=$(curl -s -o /dev/null -w "%{http_code}" "$BASE/api/workers")
 [ "$CODE" = 401 ] && echo "PASS owner auth rejects no token" || { echo "FAIL auth -> $CODE"; FAIL=1; }
 
-# Leave nothing active behind: there is no DELETE /api/workers, so deactivate the smoke worker.
+# Leave nothing active behind; cleanup-smoke.sh deletes the worker (and its briefings, feedback).
 curl -s -X PATCH "$BASE/api/workers/$WID" -H "x-owner-token: $TOKEN" -H "content-type: application/json" -d '{"active":false}' >/dev/null
 
 [ "$FAIL" = 0 ] && echo "ALL PASSED" || echo "SOME FAILED"
