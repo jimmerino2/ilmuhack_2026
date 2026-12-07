@@ -101,7 +101,17 @@ export function redisConfig(env: Env = process.env): { url: string; token: strin
 
 let redis: Redis | undefined;
 const getRedis = (): Redis => (redis ??= new Redis(redisConfig()));
-const redisKey = (c: CollectionName) => `stallmate:${c}`;
+// STORE_PREFIX separates environments sharing one Upstash database
+// (e.g. STORE_PREFIX=dev locally, default "prod" on Vercel).
+export function storePrefix(env: Env = process.env): string {
+  const prefix = val(env.STORE_PREFIX) ?? "prod";
+  if (!/^[A-Za-z0-9_-]+$/.test(prefix)) {
+    throw new StoreConfigError("STORE_PREFIX may only contain letters, digits, '-' and '_'.");
+  }
+  return prefix;
+}
+
+export const redisKey = (c: CollectionName, env: Env = process.env) => `${storePrefix(env)}:${c}`;
 
 const redisDriver: Driver = {
   async load(c) {

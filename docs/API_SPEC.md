@@ -42,7 +42,7 @@ data/
 
 `lib/store.ts` exposes `getAll(collection)`, `getById`, `insert`, `update`, `remove`, with two drivers:
 - `file` driver (local dev): reads and writes `data/runtime/*.json`, using a write queue so concurrent writes don't corrupt files.
-- `redis` driver (production): one Upstash Redis key per collection, holding the JSON array. Credentials come from `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, or, if that pair is not set, `KV_REST_API_URL` + `KV_REST_API_TOKEN` (the names Vercel's Upstash integration creates). With `STORE_DRIVER=redis` and neither pair set, every store call fails with an error naming the missing variables.
+- `redis` driver (production): one Upstash Redis key per collection, holding the JSON array. Credentials come from `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, or, if that pair is not set, `KV_REST_API_URL` + `KV_REST_API_TOKEN` (the names Vercel's Upstash integration creates). Keys are `${STORE_PREFIX}:${collection}`, e.g. `prod:workers`. `STORE_PREFIX` defaults to `prod`, so local testing against the same database with `STORE_PREFIX=dev` never touches production data. With `STORE_DRIVER=redis` and neither pair set, every store call fails with an error naming the missing variables.
 
 The driver is picked with `STORE_DRIVER=file|redis`.
 
@@ -290,6 +290,7 @@ OWNER_TOKEN=            # owner API header
 OWNER_PHONE=60103625688 # replace with the real owner number
 CRON_SECRET=
 STORE_DRIVER=file       # file | redis
+STORE_PREFIX=prod       # redis key prefix: keys are <prefix>:<collection>. Use dev locally to keep production data untouched
 UPSTASH_REDIS_REST_URL=   # redis driver; if empty, KV_REST_API_URL is used
 UPSTASH_REDIS_REST_TOKEN= # redis driver; if empty, KV_REST_API_TOKEN is used
 KV_REST_API_URL=          # set automatically by Vercel's Upstash integration

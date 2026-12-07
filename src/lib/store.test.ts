@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { redisConfig } from "./store";
+import { redisConfig, redisKey } from "./store";
 
 describe("redisConfig", () => {
   it("prefers the UPSTASH_* pair", () => {
@@ -22,5 +22,18 @@ describe("redisConfig", () => {
   });
   it("fails with a message naming both pairs when nothing is set", () => {
     expect(() => redisConfig({})).toThrow(/UPSTASH_REDIS_REST_URL.*KV_REST_API_URL/);
+  });
+});
+
+describe("redisKey / STORE_PREFIX", () => {
+  it("defaults to prod", () => {
+    expect(redisKey("workers", {})).toBe("prod:workers");
+    expect(redisKey("workers", { STORE_PREFIX: "  " })).toBe("prod:workers");
+  });
+  it("uses STORE_PREFIX", () => {
+    expect(redisKey("closing-checks", { STORE_PREFIX: "dev" })).toBe("dev:closing-checks");
+  });
+  it("rejects a prefix that could collide with another key", () => {
+    expect(() => redisKey("workers", { STORE_PREFIX: "dev:x" })).toThrow(/STORE_PREFIX/);
   });
 });
