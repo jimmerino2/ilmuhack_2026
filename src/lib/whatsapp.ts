@@ -145,13 +145,15 @@ export const sendImage = (to: string, link: string, caption?: string) =>
 // MP3 by public link is accepted by WhatsApp.
 export const sendAudio = (to: string, link: string) => post({ to, type: "audio", audio: { link } });
 
-// Reply buttons: max 3, title max 20 chars.
-export function sendButtons(to: string, body: string, buttons: { id: string; title: string }[]) {
+// Reply buttons: max 3, title max 20 chars. An optional video header (public MP4 link) shows the
+// video above the body in the same message.
+export function sendButtons(to: string, body: string, buttons: { id: string; title: string }[], videoLink?: string) {
   return post({
     to,
     type: "interactive",
     interactive: {
       type: "button",
+      ...(videoLink && { header: { type: "video", video: { link: videoLink } } }),
       body: { text: body },
       action: {
         buttons: buttons.slice(0, 3).map((b) => ({ type: "reply", reply: { id: b.id, title: b.title.slice(0, 20) } })),

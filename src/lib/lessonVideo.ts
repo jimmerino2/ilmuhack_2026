@@ -15,15 +15,23 @@ export interface VideoStatus {
   url: string | null; // the MP4, once stored
 }
 
+const contentPath = (lessonId: string, jobId: string) =>
+  `/api/lessons/${encodeURIComponent(lessonId)}/video/content?v=${encodeURIComponent(jobId)}${isDemo() ? "&demo=1" : ""}`;
+
 function statusOf(lesson: Lesson, video: LessonVideo | undefined): VideoStatus {
   return {
     video: video ?? null,
     matchesSteps: !!video && video.stepsHash === stepsHash(lesson.steps),
-    url:
-      video?.status === "completed"
-        ? `/api/lessons/${encodeURIComponent(lesson.id)}/video/content?v=${encodeURIComponent(video.jobId)}${isDemo() ? "&demo=1" : ""}`
-        : null,
+    url: video?.status === "completed" ? contentPath(lesson.id, video.jobId) : null,
   };
+}
+
+// The video path to send a worker, or null. Only a finished video made from the lesson's current
+// steps: a stale one could show an old order or a removed step.
+export function sendableVideoPath(lesson: Pick<Lesson, "id" | "steps" | "video">): string | null {
+  const v = lesson.video;
+  if (!v || v.status !== "completed" || v.stepsHash !== stepsHash(lesson.steps)) return null;
+  return contentPath(lesson.id, v.jobId);
 }
 
 // Only the job this record still points at may be written, so a stale poll can't overwrite a newer job.

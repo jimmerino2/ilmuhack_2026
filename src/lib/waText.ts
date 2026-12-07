@@ -20,17 +20,15 @@ export function briefingReady(lang: Lang, name: string): { body: string; button:
   return { body: t.ask(name), button: { id: "START", title: t.start } };
 }
 
-// The whole briefing as one message: title, hygiene checklist, numbered steps.
-export function briefingMessage(
-  title: string,
-  checklist: { icon: string; label: string }[],
-  steps: { stepNo: number; text: string; icon?: string }[],
-): string {
-  return [
-    `☀️ ${title}`,
-    checklist.map((h) => `${h.icon} ${h.label}`).join("\n"),
-    steps.map((s) => `${s.icon ?? "▪️"} ${s.stepNo}. ${s.text}`).join("\n"),
-  ].join("\n\n");
+// Heading above the numbered steps, in the worker's language.
+const STEPS_LABEL: Record<Lang, string> = {
+  en: "Steps:", ms: "Langkah:", zh: "步驟：", bn: "ধাপ:", ne: "चरणहरू:", my: "အဆင့်များ:", id: "Langkah:",
+};
+
+// The whole briefing as one message: just the numbered steps (the owner's choice: no title, and the
+// hygiene checklist is left to the web page, where it can be ticked).
+export function briefingMessage(steps: { stepNo: number; text: string; icon?: string }[], lang: Lang = "en"): string {
+  return [STEPS_LABEL[lang] ?? STEPS_LABEL.en, ...steps.map((s) => `${s.icon ?? "▪️"} ${s.stepNo}. ${s.text}`)].join("\n");
 }
 
 const JOIN_CONFIRMED: Record<Lang, string> = {

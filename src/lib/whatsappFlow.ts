@@ -6,14 +6,15 @@ import { today } from "./dates";
 import { generateBriefings, markUnderstood, startBriefing, todaysBriefingFor } from "./briefings";
 import { ensureTranslations, localizeLesson, requireLesson } from "./lessons";
 import { confirmMistake, deleteMistake, parseAndDraftMistake, saveClosingCheck } from "./mistakes";
-import { hygieneItems, mistakeTypes } from "./static";
+import { mistakeTypes } from "./static";
 import * as store from "./store";
 import { getTimes } from "./stall";
 import {
   downloadMedia, freeformWindowOpen,
   sendAudio, sendButtons, sendImage, sendText,
 } from "./whatsapp";
-import { absoluteUrl, audioLink } from "./urls";
+import { sendableVideoPath } from "./lessonVideo";
+import { absoluteUrl, audioLink, briefingLink } from "./urls";
 import { transcribe } from "@/lib/ai/transcribe";
 import { ttsSupports } from "@/lib/ai/tts";
 import { briefingMessage, isOptInReply, joinConfirmedText } from "./waText";
@@ -90,8 +91,9 @@ async function handleWorker(worker: Worker, action: string): Promise<void> {
   }
 }
 
-// START: the whole briefing in one message with the two buttons. Pictures and audio can't be
-// part of a text message, so they follow only when the lesson has them.
+// START: the whole briefing in one message with the two buttons. Pictures and audio can't be part
+// of a text message, so they follow only when the lesson has them. The how-to video rides on the
+// buttons message itself, as its header, with the briefing's web link as the text under it.
 async function sendBriefingPack(worker: Worker): Promise<void> {
   let briefing = await todaysBriefingFor(worker.id);
   if (!briefing) {
@@ -100,15 +102,23 @@ async function sendBriefingPack(worker: Worker): Promise<void> {
   }
   if (!briefing) return;
   await startBriefing(briefing.token); // opens the 24 h window
+  await sendLessonPack(worker, briefing.lessonId, briefingLink(briefing.token));
+}
 
+// One lesson as the worker's briefing pack: text, pictures, video, audio, then the two buttons.
+// Call only inside the worker's 24 h window: every message here is free-form.
+// `link` = the worker's /b/<token> page, shown under the video.
+export async function sendLessonPack(worker: Pick<Worker, "phone" | "language">, lessonId: string, link?: string): Promise<void> {
   const lang = worker.language;
   // The worker's language may have changed since the briefing was generated.
-  await ensureTranslations([{ lessonId: briefing.lessonId, lang }]);
-  const lesson = localizeLesson(await requireLesson(briefing.lessonId), lang);
+  await ensureTranslations([{ lessonId, lang }]);
+  const source = await requireLesson(lessonId);
+  const lesson = localizeLesson(source, lang);
+  // Checked on the source steps: localized text would never match the hash the video was made from.
+  const video = sendableVideoPath(source);
   const to = worker.phone;
 
-  const checklist = hygieneItems.map((h) => ({ icon: h.icon, label: pick(h.labels, lang) }));
-  const text = briefingMessage(lesson.title, checklist, lesson.steps);
+  const text = briefingMessage(lesson.steps, lang);
   const buttons = [
     { id: "UNDERSTOOD", title: pick(BTN.understood, lang) },
     { id: "DONT_UNDERSTAND", title: pick(BTN.dont, lang) },
@@ -116,13 +126,23 @@ async function sendBriefingPack(worker: Worker): Promise<void> {
   const extras = lesson.steps.filter((s) => s.imageUrl);
   const audio = ttsSupports(lang);
   // A button message holds 1024 characters. Buttons go last, after any pictures and audio.
-  const oneMessage = text.length <= 1024 && !extras.length && !audio;
+  const oneMessage = text.length <= 1024 && !extras.length && !audio && !video;
   if (!oneMessage) {
     await sendText(to, text);
     for (const s of extras) await sendImage(to, absoluteUrl(s.imageUrl!), `${s.stepNo}. ${s.text}`);
     if (audio) await sendAudio(to, audioLink(lesson.id, "all", lang, lesson.updatedAt ?? lesson.createdAt));
   }
-  await sendButtons(to, oneMessage ? text : `☀️ ${lesson.title}`, buttons);
+  // No lesson title anywhere in the WhatsApp briefing (owner's choice): the buttons sit under the link.
+  if (!video) return void (await sendButtons(to, oneMessage ? text : (link ?? "☀️"), buttons));
+  // Just the link under the video. WhatsApp requires body text, so with no link it's the clapper alone.
+  const caption = link ?? "🎬";
+  try {
+    await sendButtons(to, caption, buttons, absoluteUrl(video));
+  } catch (e) {
+    // The worker must always get the buttons, video or not.
+    console.warn("[whatsapp] video header rejected, sending buttons without it:", e);
+    await sendButtons(to, caption, buttons);
+  }
 }
 
 // ---- owner ----

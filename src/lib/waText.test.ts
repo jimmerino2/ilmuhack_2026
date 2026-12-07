@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { briefingMessage, briefingReady, isOptInReply, joinConfirmedText } from "./waText";
 
 describe("briefingMessage", () => {
-  it("puts the checklist and steps in one message", () => {
-    expect(briefingMessage("Kit", [{ icon: "😷", label: "Mask" }], [{ stepNo: 1, text: "Wear it.", icon: "😷" }])).toBe(
-      "☀️ Kit\n\n😷 Mask\n\n😷 1. Wear it.",
-    );
+  it("is just the steps: no title, no hygiene checklist", () => {
+    expect(briefingMessage([{ stepNo: 1, text: "Wear it.", icon: "😷" }])).toBe("Steps:\n😷 1. Wear it.");
+  });
+  it("labels the steps in the worker's language", () => {
+    expect(briefingMessage([{ stepNo: 1, text: "戴上。" }], "zh")).toBe("步驟：\n▪️ 1. 戴上。");
   });
 });
 
