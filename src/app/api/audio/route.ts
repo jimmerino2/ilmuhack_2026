@@ -7,7 +7,8 @@ import { isMock } from "@/lib/ai/provider";
 
 const query = z.object({
   lesson: z.string().min(1),
-  step: z.coerce.number().int().min(1),
+  // "all" reads the whole lesson as one clip (used for the single WhatsApp audio message).
+  step: z.union([z.literal("all"), z.coerce.number().int().min(1)]),
   lang: langSchema,
   v: z.string().optional(), // lesson updatedAt: only here to bust caches
 });
@@ -16,9 +17,16 @@ const query = z.object({
 export const GET = route(async (req) => {
   const { lesson: id, step, lang } = parseQuery(req, query);
   const lesson = await requireLesson(id);
-  const s = lesson.steps.find((x) => x.stepNo === step);
-  if (!s) throw validation(`Lesson has no step ${step}`);
-  const mp3 = await tts(s.translations[lang] ?? s.text, lang);
+  const textOf = (s: { text: string; translations: Partial<Record<string, string>> }) => s.translations[lang] ?? s.text;
+  let text: string;
+  if (step === "all") {
+    text = lesson.steps.map(textOf).join(". ");
+  } else {
+    const s = lesson.steps.find((x) => x.stepNo === step);
+    if (!s) throw validation(`Lesson has no step ${step}`);
+    text = textOf(s);
+  }
+  const mp3 = await tts(text, lang);
   return new Response(new Uint8Array(mp3), {
     headers: {
       "Content-Type": "audio/mpeg",

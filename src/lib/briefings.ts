@@ -74,7 +74,7 @@ async function requireByToken(token: string): Promise<{ briefing: Briefing; work
   return { briefing, worker };
 }
 
-export const audioUrl = (lessonId: string, step: number, lang: Lang, v?: string) =>
+export const audioUrl = (lessonId: string, step: number | "all", lang: Lang, v?: string) =>
   `/api/audio?lesson=${encodeURIComponent(lessonId)}&step=${step}&lang=${lang}${v ? `&v=${encodeURIComponent(v)}` : ""}`;
 
 // Only this briefing's worker and lesson are returned: a token must never expose anyone else's data.

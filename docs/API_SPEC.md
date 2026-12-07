@@ -213,7 +213,7 @@ Save which rule fired in `reason`, so the owner's page can show "why this lesson
 ### 4.8 Audio (public)
 | P | Method | Path | Query | Returns |
 |---|---|---|---|---|
-| P0 | GET | `/api/audio` | `?lesson=&step=&lang=` | `audio/mpeg`, with `Cache-Control: public, max-age=31536000, immutable` |
+| P0 | GET | `/api/audio` | `?lesson=&step=&lang=` (`step=all` reads the whole lesson as one clip, used for the WhatsApp audio message) | `audio/mpeg`, with `Cache-Control: public, max-age=31536000, immutable` |
 
 Generates TTS on demand from the step's translation. Add `&v=<lesson updatedAt>` to the URL so edited lessons get fresh audio.
 
@@ -228,7 +228,7 @@ Generates TTS on demand from the step's translation. Add `&v=<lesson updatedAt>`
 |---|---|---|
 | GET | `/api/whatsapp/webhook` | Meta verification: return `hub.challenge` if `hub.verify_token === WA_VERIFY_TOKEN` |
 | POST | `/api/whatsapp/webhook` | Handles incoming messages (below). **Always return 200 quickly**, even on errors, or Meta will retry |
-| POST | `/api/cron/morning` | cron: `briefings/generate` → send template `daily_briefing_ready` to each worker → set `sentAt` |
+| POST (GET also accepted, which is what Vercel cron sends) | `/api/cron/morning` | cron: `briefings/generate` → send template `daily_briefing_ready` to each worker → set `sentAt` |
 | POST | `/api/cron/closing` | cron: send the owner "Any mistakes today?" with buttons [All good] [Log one] |
 
 What the webhook handles:
@@ -288,5 +288,8 @@ TTS_API_KEY=
 WA_TOKEN=               # Meta Cloud API access token
 WA_PHONE_NUMBER_ID=
 WA_VERIFY_TOKEN=
+WA_APP_SECRET=          # optional: verifies x-hub-signature-256 on the webhook
+WA_API_VERSION=         # optional, default v23.0
+WA_TEMPLATE_LANG=       # optional, template language code, default en
 APP_URL=                # public base URL, used for /b/<token> links and audio links
 ```

@@ -1,0 +1,105 @@
+// Meta WhatsApp Cloud API wrapper. With no WA_TOKEN / WA_PHONE_NUMBER_ID it only logs (mock mode).
+import { nowHM } from "./dates";
+import type { Briefing } from "@/types";
+
+// Graph API version is configurable so it can follow Meta's latest without a code change.
+const API_VERSION = () => process.env.WA_API_VERSION || "v23.0";
+const GRAPH = () => `https://graph.facebook.com/${API_VERSION()}`;
+
+export const isLive = () => !!process.env.WA_TOKEN && !!process.env.WA_PHONE_NUMBER_ID;
+
+export const appUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+export const briefingLink = (token: string) => `${appUrl()}/b/${token}`;
+
+// ---- timing rules (AGENTS.md WhatsApp rules) ----
+const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+const BRIEFING_WINDOW = { from: "06:30", to: "07:30" }; // proactive sends (cron templates, feedback)
+const STALL_CLOSE = "15:00"; // replies to a worker's own tap are fine until the stall closes
+
+export function inBriefingWindow(now = new Date()): boolean {
+  const m = toMin(nowHM(now));
+  return m >= toMin(BRIEFING_WINDOW.from) && m <= toMin(BRIEFING_WINDOW.to);
+}
+export function inReplyHours(now = new Date()): boolean {
+  const m = toMin(nowHM(now));
+  return m >= toMin(BRIEFING_WINDOW.from) && m <= toMin(STALL_CLOSE);
+}
+
+// Free-form messages are allowed only within 24 h after the worker tapped START.
+export function freeformWindowOpen(briefings: Pick<Briefing, "workerId" | "startedAt">[], workerId: string, now = new Date()): boolean {
+  return briefings.some(
+    (b) => b.workerId === workerId && !!b.startedAt && now.getTime() - Date.parse(b.startedAt) < 24 * 3_600_000,
+  );
+}
+
+// ---- transport ----
+interface WaResult {
+  mock: boolean;
+  id?: string;
+}
+
+async function post(payload: Record<string, unknown>): Promise<WaResult> {
+  if (!isLive()) {
+    console.log("[whatsapp:mock] would send", JSON.stringify(payload));
+    return { mock: true };
+  }
+  const res = await fetch(`${GRAPH()}/${process.env.WA_PHONE_NUMBER_ID}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.WA_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...payload }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: { message?: string } };
+  if (!res.ok) throw new Error(`WhatsApp ${res.status}: ${body.error?.message ?? "unknown error"}`);
+  return { mock: false, id: body.messages?.[0]?.id };
+}
+
+// Template messages work outside the 24 h window. `bodyParams` fill {{1}}, {{2}}...
+export function sendTemplate(to: string, name: string, languageCode: string, bodyParams: string[] = []) {
+  return post({
+    to,
+    type: "template",
+    template: {
+      name,
+      language: { code: languageCode },
+      components: bodyParams.length
+        ? [{ type: "body", parameters: bodyParams.map((text) => ({ type: "text", text })) }]
+        : [],
+    },
+  });
+}
+
+export const sendText = (to: string, body: string) =>
+  post({ to, type: "text", text: { body, preview_url: true } });
+
+export const sendImage = (to: string, link: string, caption?: string) =>
+  post({ to, type: "image", image: { link, ...(caption && { caption }) } });
+
+// MP3 by public link is accepted by WhatsApp.
+export const sendAudio = (to: string, link: string) => post({ to, type: "audio", audio: { link } });
+
+// Reply buttons: max 3, title max 20 chars.
+export function sendButtons(to: string, body: string, buttons: { id: string; title: string }[]) {
+  return post({
+    to,
+    type: "interactive",
+    interactive: {
+      type: "button",
+      body: { text: body },
+      action: {
+        buttons: buttons.slice(0, 3).map((b) => ({ type: "reply", reply: { id: b.id, title: b.title.slice(0, 20) } })),
+      },
+    },
+  });
+}
+
+// Voice notes arrive as a media id: look up its URL, then download with the same token.
+export async function downloadMedia(mediaId: string): Promise<File | null> {
+  if (!isLive()) return null;
+  const auth = { Authorization: `Bearer ${process.env.WA_TOKEN}` };
+  const meta = (await (await fetch(`${GRAPH()}/${mediaId}`, { headers: auth })).json()) as { url?: string; mime_type?: string };
+  if (!meta.url) return null;
+  const file = await fetch(meta.url, { headers: auth });
+  if (!file.ok) return null;
+  const type = meta.mime_type ?? "audio/ogg";
+  return new File([await file.arrayBuffer()], `voice.${type.includes("ogg") ? "ogg" : "mp3"}`, { type });
+}
