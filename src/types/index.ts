@@ -1,0 +1,147 @@
+// Mirrors API_SPEC §1 and §3. Change the spec in the same commit as any change here.
+
+export type Lang = "en" | "ms" | "zh" | "bn" | "ne" | "my" | "id"; // extend in languages.json
+
+export type Translations = Partial<Record<Lang, string>>;
+
+export interface Worker {
+  id: string;
+  name: string;
+  phone: string; // E.164 without "+": 60123456789
+  language: Lang;
+  startDate: string; // YYYY-MM-DD
+  optedIn: boolean;
+  active: boolean;
+}
+
+export interface LessonStep {
+  stepNo: number;
+  text: string; // source language (owner's)
+  icon?: string; // emoji or /public/icons/*.svg
+  imageUrl?: string;
+  translations: Translations;
+}
+
+export type LessonCategory =
+  | "hygiene"
+  | "serving"
+  | "prep"
+  | "cleaning"
+  | "pricing"
+  | "other";
+
+export interface Lesson {
+  id: string;
+  title: string;
+  titleTranslations: Translations;
+  category: LessonCategory;
+  sourceText: string;
+  status: "draft" | "published";
+  isStarter: boolean;
+  starterOrder?: number; // 1..7 for the new-worker track
+  mistakeTypeId?: string; // which mistake this lesson fixes
+  steps: LessonStep[];
+  questionsForOwner: string[]; // facts the AI refused to guess
+  createdAt: string;
+  updatedAt?: string; // used as the &v= cache-buster on /api/audio
+}
+
+export type BriefingReason =
+  | "pin"
+  | "mistake"
+  | "dont_understand"
+  | "starter"
+  | "rotation";
+
+export interface Briefing {
+  id: string;
+  token: string; // random 24 chars, used in /b/<token>
+  workerId: string;
+  date: string;
+  lessonId: string;
+  reason: BriefingReason;
+  sentAt?: string;
+  startedAt?: string;
+  completedAt?: string;
+  hygiene?: Record<string, boolean>; // itemId -> ticked
+  understood?: boolean; // Understand ✓ / Don't understand ?
+}
+
+export interface Mistake {
+  id: string;
+  workerId: string;
+  mistakeTypeId: string;
+  note: string;
+  source: "app" | "whatsapp";
+  loggedAt: string;
+  date: string;
+  confirmed: boolean;
+}
+
+export interface ClosingCheck {
+  date: string;
+  allGood: boolean;
+  at: string;
+}
+
+export interface Pin {
+  id: string;
+  lessonId: string;
+  dateFrom: string;
+  dateTo: string;
+}
+
+export interface FeedbackDraft {
+  id: string;
+  workerId: string;
+  textSrc: string;
+  textTranslated: string;
+  status: "pending" | "approved" | "sent";
+}
+
+// --- API envelope (§1) ---
+
+export type ErrorCode =
+  | "NOT_FOUND"
+  | "VALIDATION"
+  | "UNAUTHORIZED"
+  | "AI_ERROR"
+  | "INTERNAL";
+
+export type ApiSuccess<T> = { ok: true; data: T };
+export type ApiFailure = {
+  ok: false;
+  error: { code: ErrorCode; message: string };
+};
+export type ApiResponse<T> = ApiSuccess<T> | ApiFailure;
+
+// --- Static config shapes (§2). Entries here are inferred from §4.1/§4.7 and
+// will be finalised with the Stall Profile. ---
+
+export interface LanguageInfo {
+  code: Lang;
+  label: string; // English name
+  nativeLabel: string;
+}
+
+export interface HygieneItem {
+  id: string;
+  icon: string;
+  labels: Record<Lang, string>;
+}
+
+export interface MistakeType {
+  id: string;
+  label: string;
+  lessonId: string;
+}
+
+// Runtime collections handled by lib/store.ts (§2)
+export type CollectionName =
+  | "workers"
+  | "lessons"
+  | "briefings"
+  | "mistakes"
+  | "closing-checks"
+  | "pins"
+  | "feedback";
