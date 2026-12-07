@@ -74,6 +74,8 @@ export const mistakeQuerySchema = z.object({
 
 export const closingCheckSchema = z.object({ date: dateStr.optional(), allGood: z.boolean() });
 
+export const briefingVideoSchema = z.object({ force: z.boolean().optional() }).strict();
+
 export const profileSchema = z.object({
   name: z.object({ en: z.string(), zh: z.string() }),
   tagline: z.object({ zh: z.string(), en: z.string() }),

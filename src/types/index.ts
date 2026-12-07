@@ -67,7 +67,15 @@ export interface Briefing {
   completedAt?: string;
   hygiene?: Record<string, boolean>; // itemId -> ticked
   understood?: boolean; // Understand ✓ / Don't understand ?
+  video?: BriefingVideoTask;
   createdAt?: string; // set by the store on insert
+}
+
+export interface BriefingVideoTask {
+  provider: "perfectcorp";
+  taskId: string;
+  status: "running" | "success" | "error";
+  requestedAt: string;
 }
 
 export interface Mistake {

@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "ai-check": "tsx --env-file-if-exists=.env scripts/ai-check.ts",
+    "create-video-sample": "tsx --env-file-if-exists=.env.local scripts/create-video-sample.ts",
     "load-real": "tsx --env-file-if-exists=.env scripts/load-real.ts"
   },
   "dependencies": {
