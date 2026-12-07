@@ -13,6 +13,7 @@ export interface Worker {
   optedIn: boolean;
   active: boolean;
   createdAt?: string; // set by the store on insert; sort order
+  lastInboundAt?: string; // ISO; last WhatsApp message from this worker. Opens the 24 h free-form window
 }
 
 export interface LessonStep {

@@ -6,7 +6,7 @@ import { Tabs } from "@/components/Tabs";
 import { Cat } from "@/components/Cat";
 import { CloseIcon, mistakeIcon } from "@/components/icons";
 import { useLoad, useOwner } from "./OwnerProvider";
-import { Avatar, ErrorBox, Pill, type StallData, type WorkerWithStatus } from "./ui";
+import { Avatar, ErrorBox, type StallData, type WorkerWithStatus } from "./ui";
 import type { Mistake } from "@/types";
 
 export function LogMistakeSheet({ onClose: done, workerId }: { onClose: () => void; workerId?: string }) {
@@ -41,7 +41,6 @@ export function LogMistakeSheet({ onClose: done, workerId }: { onClose: () => vo
   const active = (workers.data ?? []).filter((w) => w.active);
   const workerSel = picked ?? (active.length === 1 ? active[0].id : undefined);
   const worker = active.find((w) => w.id === workerSel);
-  const langLabel = (code: string) => stall.data?.languages.find((l) => l.code === code)?.nativeLabel ?? code;
 
   async function parse() {
     setSaving(true);
@@ -185,7 +184,6 @@ export function LogMistakeSheet({ onClose: done, workerId }: { onClose: () => vo
                 >
                   <Avatar name={w.name} size={36} />
                   {w.name}
-                  {on && <Pill tone="lang">{langLabel(w.language)}</Pill>}
                 </button>
               );
             })}

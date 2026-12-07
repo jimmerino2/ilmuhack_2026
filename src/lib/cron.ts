@@ -3,20 +3,19 @@ import { generateBriefings } from "./briefings";
 import * as store from "./store";
 import { briefingLink } from "./urls";
 import {
-  inBriefingWindow, isLive, sendButtons, sendTemplate,
+  FALLBACK, inboundWindowOpen, inBriefingWindow, isLive, sendButtons, sendTemplateOrFallback, TEMPLATES,
 } from "./whatsapp";
 
 export interface SendResult {
   workerId: string;
   sent: boolean;
   reason?: string;
+  fallback?: boolean; // sent as plain text because the template send failed
 }
 
-// Template names must match what is approved in WhatsApp Manager.
-const TEMPLATE_LANG = () => process.env.WA_TEMPLATE_LANG || "en";
 
-// 6:45 MYT: generate briefings, then send the `daily_briefing_ready` template to each worker.
-// Template body (assumed): "Good morning {{1}}! Your 1-minute briefing is ready. Reply START. Link: {{2}}"
+// 6:45 MYT: generate briefings, then send the briefing template to each worker.
+// If the template is rejected (e.g. not approved yet), workers who messaged us in the last 24 h get FALLBACK text.
 export async function runMorning(): Promise<SendResult[]> {
   const briefings = await generateBriefings(today());
   // Only enforced for real sends: in mock mode nothing leaves the server, so demos can trigger it anytime.
@@ -32,9 +31,16 @@ export async function runMorning(): Promise<SendResult[]> {
       results.push({ workerId: worker.id, sent: false, reason: "outside the briefing window (6:30-7:30 MYT)" });
     } else {
       try {
-        await sendTemplate(worker.phone, "daily_briefing_ready", TEMPLATE_LANG(), [worker.name, briefingLink(b.token)]);
+        const link = briefingLink(b.token);
+        const { fallback } = await sendTemplateOrFallback({
+          to: worker.phone,
+          template: TEMPLATES.briefing(),
+          params: [worker.name, link],
+          windowOpen: inboundWindowOpen(worker.lastInboundAt),
+          fallback: FALLBACK.briefing(worker.name, link),
+        });
         await store.update("briefings", b.id, { sentAt: new Date().toISOString() });
-        results.push({ workerId: worker.id, sent: true });
+        results.push({ workerId: worker.id, sent: true, ...(fallback && { fallback }) });
       } catch (e) {
         console.error("[cron] send failed", e);
         results.push({ workerId: worker.id, sent: false, reason: "send failed" });

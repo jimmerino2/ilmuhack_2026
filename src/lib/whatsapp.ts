@@ -9,6 +9,14 @@ const GRAPH = () => `https://graph.facebook.com/${API_VERSION()}`;
 
 export const isLive = () => !isDemo() && !!process.env.WA_TOKEN && !!process.env.WA_PHONE_NUMBER_ID;
 
+// Template names must match what is approved in WhatsApp Manager. Env overrides let us switch to
+// whichever version Meta approves first without a code change.
+export const TEMPLATES = {
+  briefing: () => process.env.WA_TEMPLATE_BRIEFING || "work_briefing_ready",
+  invite: () => process.env.WA_TEMPLATE_INVITE || "staff_briefing_signup",
+};
+export const TEMPLATE_LANG = () => process.env.WA_TEMPLATE_LANG || "en";
+
 
 // ---- timing rules (AGENTS.md WhatsApp rules) ----
 const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
@@ -37,6 +45,11 @@ export function freeformWindowOpen(briefings: Pick<Briefing, "workerId" | "start
   );
 }
 
+// Free-form messages are allowed only within 24 h of the worker's last message to us.
+export function inboundWindowOpen(lastInboundAt: string | undefined, now = new Date()): boolean {
+  return !!lastInboundAt && now.getTime() - Date.parse(lastInboundAt) < 24 * 3_600_000;
+}
+
 // ---- transport ----
 interface WaResult {
   mock: boolean;
@@ -59,6 +72,39 @@ async function post(payload: Record<string, unknown>): Promise<WaResult> {
   const body = (await res.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: { message?: string } };
   if (!res.ok) throw new Error(`WhatsApp ${res.status}: ${body.error?.message ?? "unknown error"}`);
   return { mock: false, id: body.messages?.[0]?.id };
+}
+
+// Hardcoded copies of the two templates, sent as free-form text with a reply button when the
+// template send fails (e.g. Meta hasn't approved it yet). Button ids match what whatsappFlow expects.
+export const FALLBACK = {
+  briefing: (name: string, link: string) => ({
+    body: `Good morning ${name}! Your 1-minute StallMate briefing for today is ready: ${link}
+
+Tap START or open the link.`,
+    button: { id: "START", title: "START" },
+  }),
+  invite: (name: string) => ({
+    body: `Hi ${name}! Miao Miao Chicken Rice sends a 1-minute training briefing every morning on WhatsApp. Tap YES to join.`,
+    button: { id: "YES", title: "YES" },
+  }),
+};
+
+// Template first; if Meta rejects it and the 24 h window is open, send the fallback text instead.
+// Outside the window Meta would reject free-form too, so the template error is rethrown.
+export async function sendTemplateOrFallback(opts: {
+  to: string;
+  template: string;
+  params: string[];
+  windowOpen: boolean;
+  fallback: { body: string; button: { id: string; title: string } };
+}): Promise<WaResult & { fallback: boolean }> {
+  try {
+    return { ...(await sendTemplate(opts.to, opts.template, TEMPLATE_LANG(), opts.params)), fallback: false };
+  } catch (e) {
+    if (!opts.windowOpen) throw e;
+    console.warn(`[whatsapp] template ${opts.template} failed, sending text fallback:`, e instanceof Error ? e.message : e);
+    return { ...(await sendButtons(opts.to, opts.fallback.body, [opts.fallback.button])), fallback: true };
+  }
 }
 
 // Template messages work outside the 24 h window. `bodyParams` fill {{1}}, {{2}}...

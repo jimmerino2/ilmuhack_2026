@@ -63,6 +63,8 @@ async function handleMessage(msg: Message): Promise<void> {
   if (process.env.OWNER_PHONE && from === process.env.OWNER_PHONE) return handleOwner(from, msg);
   const worker = (await store.find("workers", (w) => w.phone === from))[0];
   if (!worker) return; // unknown number: ignore
+  // Any inbound message reopens the 24 h window; template fallbacks depend on it.
+  await store.update("workers", worker.id, { lastInboundAt: new Date().toISOString() });
   const raw = actionOf(msg);
   return handleWorker(worker, isOptInReply(raw) ? "YES" : raw.toUpperCase());
 }
