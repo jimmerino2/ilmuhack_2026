@@ -15,7 +15,8 @@ let seeding: Promise<void> | undefined;
 export function seedStarters(): Promise<void> {
   seeding ??= (async () => {
     if ((await store.getAll("lessons")).length > 0) return;
-    for (const l of starterLessons) await store.insert("lessons", l);
+    // insertIfAbsent: two instances seeding at once must not fail on each other's rows.
+    for (const l of starterLessons) await store.insertIfAbsent("lessons", l);
   })().finally(() => {
     seeding = undefined;
   });

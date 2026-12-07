@@ -1,5 +1,6 @@
 // The only place that reads or writes runtime data (AGENTS.md).
-// Drivers: STORE_DRIVER=file (data/runtime/<collection>.json) or redis (Upstash, one key per collection).
+// Drivers: STORE_DRIVER=file (data/runtime/<collection>.json, one JSON array per file)
+// or redis (Upstash: one hash per collection, field = record key, value = record JSON).
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { nanoid } from "nanoid";
@@ -28,8 +29,9 @@ interface Collections {
 }
 
 type Item<C extends CollectionName> = Collections[C];
+type Rec = Record<string, unknown>;
 
-// Closing checks are upserted by date, so `date` is their key. Everything else uses `id`.
+// Closing checks are keyed by date (one per day). Everything else uses `id`.
 const KEY_FIELD: Record<CollectionName, string> = {
   workers: "id",
   lessons: "id",
@@ -41,46 +43,191 @@ const KEY_FIELD: Record<CollectionName, string> = {
   "stall-profile": "id",
 };
 
+// getAll order. Redis hashes are unordered, so both drivers sort the same way.
+// A missing field sorts first ("" < anything), so legacy records without createdAt come first.
+const SORT_FIELDS: Record<CollectionName, string[]> = {
+  workers: ["createdAt", "id"],
+  lessons: ["createdAt", "id"],
+  briefings: ["createdAt", "date", "id"],
+  mistakes: ["loggedAt", "id"],
+  "closing-checks": ["date"],
+  pins: ["createdAt", "id"],
+  feedback: ["createdAt", "id"],
+  "stall-profile": ["id"],
+};
+
 export type NewItem<C extends CollectionName> = C extends "closing-checks"
   ? ClosingCheck
   : Omit<Item<C>, "id"> & { id?: string };
 
+export interface UpdateOptions {
+  // Top-level keys whose value is an object to merge one level deep instead of
+  // replacing (e.g. briefing.hygiene), so concurrent ticks of different items all stick.
+  mergeKeys?: string[];
+}
+
+// ---- errors ----
+type Env = Record<string, string | undefined>;
+const val = (v: string | undefined) => (v ?? "").trim() || undefined;
+
+// Misconfiguration, not a runtime fault: route() shows this message to the caller.
+// It names env variables only, never their values.
+export class StoreConfigError extends Error {}
+
+// insert() of a key that already exists. route() turns it into 409 CONFLICT.
+export class StoreConflictError extends Error {
+  constructor(
+    public collection: CollectionName,
+    public key: string,
+  ) {
+    super(`${collection}: ${key} already exists`);
+  }
+}
+
+// ---- normalisation (applied after every read, both drivers) ----
+// The redis update script round-trips records through Lua cjson. Lua has one table type, so an
+// empty array and an empty object look the same: Redis's cjson writes both as {}, and Upstash's
+// writes both as [] (seen live: titleTranslations {} came back as []). JSON null may come back
+// as null (Redis) or vanish (Upstash). So after every read: known array fields are forced to
+// arrays, known object fields to objects, and null fields are dropped (our types never use null).
+const isPlainObject = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
+
+function dropNulls(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(dropNulls);
+  if (!isPlainObject(v)) return v;
+  const out: Rec = {};
+  for (const [k, x] of Object.entries(v)) if (x !== null) out[k] = dropNulls(x);
+  return out;
+}
+
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const obj = (v: unknown): Rec => (isPlainObject(v) ? v : {});
+
+const NORMALIZERS: Partial<Record<CollectionName, (r: Rec) => Rec>> = {
+  lessons: (r) => ({
+    ...r,
+    titleTranslations: obj(r.titleTranslations),
+    questionsForOwner: arr(r.questionsForOwner),
+    steps: arr(r.steps).map((s) => ({ ...obj(s), translations: obj(obj(s).translations) })),
+  }),
+  briefings: (r) => (r.hygiene === undefined ? r : { ...r, hygiene: obj(r.hygiene) }),
+  "stall-profile": (r) => {
+    const out: Rec = { ...r };
+    for (const k of ["mealsServed", "services", "ownerLanguages", "operations", "trainingHotspots", "openQuestions"]) {
+      out[k] = arr(r[k]);
+    }
+    out.hours = { ...obj(r.hours), options: arr(obj(r.hours).options) };
+    return out;
+  },
+};
+
+export function normalizeRecord<C extends CollectionName>(c: C, raw: unknown): Item<C> {
+  const r = obj(dropNulls(raw));
+  return (NORMALIZERS[c]?.(r) ?? r) as unknown as Item<C>;
+}
+
+const sortKey = (c: CollectionName, r: Rec) => SORT_FIELDS[c].map((f) => String(r[f] ?? ""));
+function compareRecords(c: CollectionName, a: Rec, b: Rec): number {
+  const ka = sortKey(c, a);
+  const kb = sortKey(c, b);
+  for (let i = 0; i < ka.length; i++) {
+    const d = ka[i] < kb[i] ? -1 : ka[i] > kb[i] ? 1 : 0;
+    if (d) return d;
+  }
+  return 0;
+}
+
+// Shared by the file driver and mirrored by the Lua script, so both drivers merge identically.
+export function mergeRecord(current: Rec, patch: Rec, keyField: string, key: string, mergeKeys: string[] = []): Rec {
+  const next: Rec = { ...current };
+  for (const [k, v] of Object.entries(patch)) {
+    next[k] = mergeKeys.includes(k) && isPlainObject(v) ? { ...obj(current[k]), ...v } : v;
+  }
+  next[keyField] = key; // a patch can't change the key
+  return next;
+}
+
+// ---- driver interface (record level) ----
 interface Driver {
-  load(c: CollectionName): Promise<unknown[]>;
-  save(c: CollectionName, items: unknown[]): Promise<void>;
+  all(c: CollectionName): Promise<unknown[]>;
+  get(c: CollectionName, key: string): Promise<unknown | undefined>;
+  insertNew(c: CollectionName, key: string, item: Rec): Promise<boolean>; // false if the key exists
+  put(c: CollectionName, key: string, item: Rec): Promise<void>; // whole-record upsert
+  merge(c: CollectionName, key: string, patch: Rec, mergeKeys: string[]): Promise<unknown | undefined>;
+  del(c: CollectionName, key: string): Promise<boolean>;
 }
 
 // ---- file driver ----
 const RUNTIME_DIR = () => path.join(process.cwd(), "data", "runtime");
 const filePath = (c: CollectionName) => path.join(RUNTIME_DIR(), `${c}.json`);
 
+async function loadFile(c: CollectionName): Promise<Rec[]> {
+  try {
+    return JSON.parse(await fs.readFile(filePath(c), "utf8")) as Rec[];
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    await saveFile(c, []); // missing files are created as []
+    return [];
+  }
+}
+
+async function saveFile(c: CollectionName, items: Rec[]): Promise<void> {
+  await fs.mkdir(RUNTIME_DIR(), { recursive: true });
+  // Write to a temp file then rename, so a crash never leaves half a file.
+  const tmp = `${filePath(c)}.${nanoid(6)}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(items, null, 2) + "\n");
+  await fs.rename(tmp, filePath(c));
+}
+
+// Per-collection promise chain: every read-modify-write runs alone within this process.
+// (The file driver is for local dev: one process, so this is enough.)
+const queues = new Map<CollectionName, Promise<unknown>>();
+function enqueue<T>(c: CollectionName, task: () => Promise<T>): Promise<T> {
+  const run = (queues.get(c) ?? Promise.resolve()).then(task);
+  queues.set(c, run.catch(() => undefined)); // a failed task must not block the queue
+  return run;
+}
+
+const keyIn = (c: CollectionName, r: Rec) => String(r[KEY_FIELD[c]]);
+
 const fileDriver: Driver = {
-  async load(c) {
-    try {
-      return JSON.parse(await fs.readFile(filePath(c), "utf8")) as unknown[];
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-      await fileDriver.save(c, []); // missing files are created as []
-      return [];
-    }
-  },
-  async save(c, items) {
-    await fs.mkdir(RUNTIME_DIR(), { recursive: true });
-    // Write to a temp file then rename, so a crash never leaves half a file.
-    const tmp = `${filePath(c)}.${nanoid(6)}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(items, null, 2) + "\n");
-    await fs.rename(tmp, filePath(c));
-  },
+  all: (c) => enqueue(c, () => loadFile(c)),
+  get: (c, key) => enqueue(c, async () => (await loadFile(c)).find((r) => keyIn(c, r) === key)),
+  insertNew: (c, key, item) =>
+    enqueue(c, async () => {
+      const items = await loadFile(c);
+      if (items.some((r) => keyIn(c, r) === key)) return false;
+      await saveFile(c, [...items, item]);
+      return true;
+    }),
+  put: (c, key, item) =>
+    enqueue(c, async () => {
+      const items = await loadFile(c);
+      const idx = items.findIndex((r) => keyIn(c, r) === key);
+      if (idx === -1) items.push(item);
+      else items[idx] = item;
+      await saveFile(c, items);
+    }),
+  merge: (c, key, patch, mergeKeys) =>
+    enqueue(c, async () => {
+      const items = await loadFile(c);
+      const idx = items.findIndex((r) => keyIn(c, r) === key);
+      if (idx === -1) return undefined;
+      items[idx] = mergeRecord(items[idx], patch, KEY_FIELD[c], key, mergeKeys);
+      await saveFile(c, items);
+      return items[idx];
+    }),
+  del: (c, key) =>
+    enqueue(c, async () => {
+      const items = await loadFile(c);
+      const next = items.filter((r) => keyIn(c, r) !== key);
+      if (next.length === items.length) return false;
+      await saveFile(c, next);
+      return true;
+    }),
 };
 
 // ---- redis driver ----
-type Env = Record<string, string | undefined>;
-
-// Misconfiguration, not a runtime fault: route() shows this message to the caller.
-// It names env variables only, never their values.
-export class StoreConfigError extends Error {}
-const val = (v: string | undefined) => (v ?? "").trim() || undefined;
-
 // Upstash's own names first, then the KV_* names that Vercel's Upstash integration creates.
 // Each pair is taken whole, so a URL from one pair is never mixed with a token from the other.
 export function redisConfig(env: Env = process.env): { url: string; token: string } {
@@ -99,8 +246,6 @@ export function redisConfig(env: Env = process.env): { url: string; token: strin
   );
 }
 
-let redis: Redis | undefined;
-const getRedis = (): Redis => (redis ??= new Redis(redisConfig()));
 // STORE_PREFIX separates environments sharing one Upstash database
 // (e.g. STORE_PREFIX=dev locally, default "prod" on Vercel).
 export function storePrefix(env: Env = process.env): string {
@@ -113,110 +258,168 @@ export function storePrefix(env: Env = process.env): string {
 
 export const redisKey = (c: CollectionName, env: Env = process.env) => `${storePrefix(env)}:${c}`;
 
+// Raw strings in and out: we parse JSON ourselves instead of trusting auto-deserialisation.
+let redis: Redis | undefined;
+const getRedis = (): Redis => (redis ??= new Redis({ ...redisConfig(), automaticDeserialization: false }));
+
+// Atomic shallow merge: HGET, decode, merge top-level keys (one level deeper for mergeKeys),
+// force the key field, HSET, return the new JSON. Returns nil (-> null) if the record is missing.
+// Mirrors mergeRecord(). cjson may swap empty [] and {}; normalizeRecord() fixes that on read.
+// KEYS[1] hash · ARGV[1] field · ARGV[2] patch JSON · ARGV[3] key field name · ARGV[4] mergeKeys JSON
+const UPDATE_LUA = `
+local raw = redis.call('HGET', KEYS[1], ARGV[1])
+if not raw then return nil end
+local rec = cjson.decode(raw)
+local patch = cjson.decode(ARGV[2])
+local deep = {}
+for _, k in ipairs(cjson.decode(ARGV[4])) do deep[k] = true end
+for k, v in pairs(patch) do
+  if deep[k] and type(v) == 'table' and type(rec[k]) == 'table' then
+    for k2, v2 in pairs(v) do rec[k][k2] = v2 end
+  else
+    rec[k] = v
+  end
+end
+rec[ARGV[3]] = ARGV[1]
+local out = cjson.encode(rec)
+redis.call('HSET', KEYS[1], ARGV[1], out)
+return out
+`;
+
+// One-time move from the old layout (a string key holding a JSON array) to a hash.
+// Compare-and-swap: only converts if the string is still exactly what we read, so two
+// instances migrating at once can't double-write. The record JSON is built in JS, so
+// migration never goes through cjson.
+// KEYS[1] key · ARGV[1] old string value · ARGV[2..] field, json, field, json...
+const MIGRATE_LUA = `
+if redis.call('TYPE', KEYS[1])['ok'] ~= 'string' then return 0 end
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+redis.call('DEL', KEYS[1])
+for i = 2, #ARGV, 2 do redis.call('HSET', KEYS[1], ARGV[i], ARGV[i + 1]) end
+return (#ARGV - 1) / 2
+`;
+
+const migrated = new Set<string>();
+async function ensureHash(c: CollectionName): Promise<string> {
+  const key = redisKey(c);
+  if (migrated.has(key)) return key;
+  const r = getRedis();
+  if ((await r.type(key)) === "string") {
+    const old = (await r.get<string>(key)) ?? "";
+    let items: Rec[] = [];
+    try {
+      const parsed: unknown = JSON.parse(old);
+      if (Array.isArray(parsed)) items = parsed as Rec[];
+    } catch {
+      throw new Error(`[store] ${key} holds a string that is not a JSON array; not migrating`);
+    }
+    const args = [old, ...items.flatMap((it) => [keyIn(c, it), JSON.stringify(it)])];
+    const n = await r.eval<string[], number>(MIGRATE_LUA, [key], args);
+    console.warn(`[store] migrated ${key} from a JSON-array string to a hash (${n} records)`);
+  }
+  migrated.add(key);
+  return key;
+}
+
+const parse = (s: unknown): unknown => (typeof s === "string" ? JSON.parse(s) : s);
+
 const redisDriver: Driver = {
-  async load(c) {
-    return (await getRedis().get<unknown[]>(redisKey(c))) ?? [];
+  async all(c) {
+    const flat = (await getRedis().hgetall(await ensureHash(c))) as unknown as string[] | null;
+    const out: unknown[] = [];
+    for (let i = 1; i < (flat?.length ?? 0); i += 2) out.push(parse(flat![i]));
+    return out;
   },
-  async save(c, items) {
-    await getRedis().set(redisKey(c), items);
+  async get(c, key) {
+    const raw = await getRedis().hget<string>(await ensureHash(c), key);
+    return raw === null || raw === undefined ? undefined : parse(raw);
+  },
+  async insertNew(c, key, item) {
+    return (await getRedis().hsetnx(await ensureHash(c), key, JSON.stringify(item))) === 1;
+  },
+  async put(c, key, item) {
+    await getRedis().hset(await ensureHash(c), { [key]: JSON.stringify(item) });
+  },
+  async merge(c, key, patch, mergeKeys) {
+    const out = await getRedis().eval<string[], string | null>(UPDATE_LUA, [await ensureHash(c)], [
+      key,
+      JSON.stringify(patch),
+      KEY_FIELD[c],
+      JSON.stringify(mergeKeys),
+    ]);
+    return out === null || out === undefined ? undefined : parse(out);
+  },
+  async del(c, key) {
+    return (await getRedis().hdel(await ensureHash(c), key)) > 0;
   },
 };
 
-const driver = (): Driver =>
-  process.env.STORE_DRIVER === "redis" ? redisDriver : fileDriver;
+const driver = (): Driver => (process.env.STORE_DRIVER === "redis" ? redisDriver : fileDriver);
 
-// ---- per-collection promise chain ----
-// Every read and write of a collection waits for the previous one, so a
-// read-modify-write can't interleave with another in this process. With redis
-// on several serverless instances this is best-effort only (fine for a demo).
-const queues = new Map<CollectionName, Promise<unknown>>();
-
-function enqueue<T>(c: CollectionName, task: () => Promise<T>): Promise<T> {
-  const run = (queues.get(c) ?? Promise.resolve()).then(task);
-  queues.set(c, run.catch(() => undefined)); // a failed task must not block the queue
-  return run;
-}
-
-function keyOf<C extends CollectionName>(c: C, item: Item<C>): string {
-  return String((item as unknown as Record<string, unknown>)[KEY_FIELD[c]]);
-}
+// JSON.stringify drops undefined values, so strip them up front: both drivers then see the same patch.
+const definedOnly = (r: Rec): Rec => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined));
 
 // ---- public API ----
-export function getAll<C extends CollectionName>(c: C): Promise<Item<C>[]> {
-  return enqueue(c, async () => (await driver().load(c)) as Item<C>[]);
+export async function getAll<C extends CollectionName>(c: C): Promise<Item<C>[]> {
+  const items = (await driver().all(c)).map((r) => normalizeRecord(c, r));
+  return items.sort((a, b) => compareRecords(c, a as unknown as Rec, b as unknown as Rec));
 }
 
-export async function getById<C extends CollectionName>(
-  c: C,
-  key: string,
-): Promise<Item<C> | undefined> {
-  return (await getAll(c)).find((i) => keyOf(c, i) === key);
+export async function getById<C extends CollectionName>(c: C, key: string): Promise<Item<C> | undefined> {
+  const raw = await driver().get(c, key);
+  return raw === undefined ? undefined : normalizeRecord(c, raw);
 }
 
-export async function find<C extends CollectionName>(
-  c: C,
-  predicate: (item: Item<C>) => boolean,
-): Promise<Item<C>[]> {
+export async function find<C extends CollectionName>(c: C, predicate: (item: Item<C>) => boolean): Promise<Item<C>[]> {
   return (await getAll(c)).filter(predicate);
 }
 
-export function insert<C extends CollectionName>(
-  c: C,
-  input: NewItem<C>,
-): Promise<Item<C>> {
-  return enqueue(c, async () => {
-    const items = (await driver().load(c)) as Item<C>[];
-    const item = (
-      KEY_FIELD[c] === "id" ? { ...input, id: (input as { id?: string }).id ?? nanoid(10) } : input
-    ) as unknown as Item<C>;
-    if (items.some((i) => keyOf(c, i) === keyOf(c, item))) {
-      throw new Error(`${c}: duplicate key ${keyOf(c, item)}`);
-    }
-    await driver().save(c, [...items, item]);
-    return item;
-  });
+function prepareNew<C extends CollectionName>(c: C, input: NewItem<C>): { key: string; item: Rec } {
+  const item = definedOnly({ ...(input as unknown as Rec) });
+  if (KEY_FIELD[c] === "id" && !item.id) item.id = nanoid(10);
+  // Stable sort order: set createdAt on insert for collections sorted by it.
+  if (SORT_FIELDS[c][0] === "createdAt" && !item.createdAt) item.createdAt = new Date().toISOString();
+  return { key: keyIn(c, item), item };
 }
 
-export function update<C extends CollectionName>(
+// Throws StoreConflictError if the key already exists.
+export async function insert<C extends CollectionName>(c: C, input: NewItem<C>): Promise<Item<C>> {
+  const { key, item } = prepareNew(c, input);
+  if (!(await driver().insertNew(c, key, item))) throw new StoreConflictError(c, key);
+  return normalizeRecord(c, item);
+}
+
+// For natural keys (e.g. briefing `${workerId}:${date}`): if another request created the
+// record first, return theirs. Two racing callers always end up with the same record.
+export async function insertIfAbsent<C extends CollectionName>(
+  c: C,
+  input: NewItem<C>,
+): Promise<{ item: Item<C>; created: boolean }> {
+  const { key, item } = prepareNew(c, input);
+  if (await driver().insertNew(c, key, item)) return { item: normalizeRecord(c, item), created: true };
+  const existing = await getById(c, key);
+  if (!existing) throw new Error(`${c}: ${key} vanished during insert`); // deleted in between
+  return { item: existing, created: false };
+}
+
+// Atomic in both drivers: concurrent updates of different fields never overwrite each other.
+export async function update<C extends CollectionName>(
   c: C,
   key: string,
   patch: Partial<Item<C>>,
+  opts: UpdateOptions = {},
 ): Promise<Item<C> | undefined> {
-  return enqueue(c, async () => {
-    const items = (await driver().load(c)) as Item<C>[];
-    const idx = items.findIndex((i) => keyOf(c, i) === key);
-    if (idx === -1) return undefined;
-    // The key can't be changed by a patch.
-    const next = { ...items[idx], ...patch, [KEY_FIELD[c]]: key } as Item<C>;
-    items[idx] = next;
-    await driver().save(c, items);
-    return next;
-  });
+  const raw = await driver().merge(c, key, definedOnly(patch as Rec), opts.mergeKeys ?? []);
+  return raw === undefined ? undefined : normalizeRecord(c, raw);
 }
 
 export function remove<C extends CollectionName>(c: C, key: string): Promise<boolean> {
-  return enqueue(c, async () => {
-    const items = (await driver().load(c)) as Item<C>[];
-    const next = items.filter((i) => keyOf(c, i) !== key);
-    if (next.length === items.length) return false;
-    await driver().save(c, next);
-    return true;
-  });
+  return driver().del(c, key);
 }
 
-// Insert or update by key in one queued step (used by closing checks).
-export function upsert<C extends CollectionName>(
-  c: C,
-  input: NewItem<C> & { [k: string]: unknown },
-): Promise<Item<C>> {
-  return enqueue(c, async () => {
-    const items = (await driver().load(c)) as Item<C>[];
-    const key = String(input[KEY_FIELD[c]]);
-    const idx = items.findIndex((i) => keyOf(c, i) === key);
-    const item = input as unknown as Item<C>;
-    if (idx === -1) items.push(item);
-    else items[idx] = { ...items[idx], ...item };
-    await driver().save(c, items);
-    return idx === -1 ? item : items[idx];
-  });
+// Replace the whole record by key (last write wins). Used for closing checks and the profile.
+export async function upsert<C extends CollectionName>(c: C, input: NewItem<C>): Promise<Item<C>> {
+  const { key, item } = prepareNew(c, input);
+  await driver().put(c, key, item);
+  return normalizeRecord(c, item);
 }

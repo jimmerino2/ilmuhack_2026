@@ -12,6 +12,7 @@ export interface Worker {
   startDate: string; // YYYY-MM-DD
   optedIn: boolean;
   active: boolean;
+  createdAt?: string; // set by the store on insert; sort order
 }
 
 export interface LessonStep {
@@ -54,7 +55,7 @@ export type BriefingReason =
   | "rotation";
 
 export interface Briefing {
-  id: string;
+  id: string; // `${workerId}:${date}`, so two racing generate calls can't create two
   token: string; // random 24 chars, used in /b/<token>
   workerId: string;
   date: string;
@@ -65,6 +66,7 @@ export interface Briefing {
   completedAt?: string;
   hygiene?: Record<string, boolean>; // itemId -> ticked
   understood?: boolean; // Understand ✓ / Don't understand ?
+  createdAt?: string; // set by the store on insert
 }
 
 export interface Mistake {
@@ -89,6 +91,7 @@ export interface Pin {
   lessonId: string;
   dateFrom: string;
   dateTo: string;
+  createdAt?: string; // set by the store on insert
 }
 
 export interface FeedbackDraft {
@@ -97,6 +100,7 @@ export interface FeedbackDraft {
   textSrc: string;
   textTranslated: string;
   status: "pending" | "approved" | "sent";
+  createdAt?: string; // set by the store on insert
 }
 
 // --- API envelope (§1) ---
@@ -106,6 +110,7 @@ export type ErrorCode =
   | "VALIDATION"
   | "UNAUTHORIZED"
   | "AI_ERROR"
+  | "CONFLICT"
   | "INTERNAL";
 
 export type ApiSuccess<T> = { ok: true; data: T };

@@ -13,7 +13,7 @@ Priority: **P0** = needed for the demo · **P1** = makes the WhatsApp flow work 
 // success
 { "ok": true, "data": ... }
 // error
-{ "ok": false, "error": { "code": "NOT_FOUND" | "VALIDATION" | "UNAUTHORIZED" | "AI_ERROR" | "INTERNAL", "message": string } }
+{ "ok": false, "error": { "code": "NOT_FOUND" | "VALIDATION" | "UNAUTHORIZED" | "AI_ERROR" | "CONFLICT" | "INTERNAL", "message": string } }
 ```
 
 - **Owner endpoints:** header `x-owner-token: <OWNER_TOKEN>` (from env). Keep it simple: one stall, one owner.
@@ -40,9 +40,18 @@ data/
     stall-profile.json    # one record (id "profile"): owner-approved profile saved by PUT /api/stall/profile; overrides stall.json
 ```
 
-`lib/store.ts` exposes `getAll(collection)`, `getById`, `insert`, `update`, `remove`, with two drivers:
-- `file` driver (local dev): reads and writes `data/runtime/*.json`, using a write queue so concurrent writes don't corrupt files.
-- `redis` driver (production): one Upstash Redis key per collection, holding the JSON array. Credentials come from `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, or, if that pair is not set, `KV_REST_API_URL` + `KV_REST_API_TOKEN` (the names Vercel's Upstash integration creates). Keys are `${STORE_PREFIX}:${collection}`, e.g. `prod:workers`. `STORE_PREFIX` defaults to `prod`, so local testing against the same database with `STORE_PREFIX=dev` never touches production data. With `STORE_DRIVER=redis` and neither pair set, every store call fails with an error naming the missing variables.
+`lib/store.ts` exposes `getAll(collection)`, `getById`, `find`, `insert`, `insertIfAbsent`, `update`, `remove`, `upsert`, with two drivers that behave the same:
+- `file` driver (local dev, one process): reads and writes `data/runtime/*.json` (one JSON array per collection), using a per-collection write queue so concurrent writes don't corrupt files or lose updates.
+- `redis` driver (production, safe across many instances): each collection is a Redis **hash**; field = record key, value = record JSON.
+  - `getAll` = `HGETALL`, then sorted (hashes are unordered). `getById` = `HGET`. `remove` = `HDEL`.
+  - `insert` = `HSETNX`: an existing key fails with `409 CONFLICT`. `insertIfAbsent` returns the existing record instead (used where the key is natural, so racing creates converge).
+  - `update(collection, key, patch)` is one atomic Lua `EVAL`: read, shallow-merge the patch's top-level keys, write, return. Concurrent updates of different fields never overwrite each other. `briefing.hygiene` is merged one level deeper, so fast ticks all stick. A patch can't change the key.
+  - `upsert` replaces the whole record (`HSET`, last write wins): closing checks and the stall profile.
+  - Every read is normalised, because Lua's cjson can't tell an empty array from an empty object: Redis writes both as `{}`, and Upstash writes both as `[]`. `null` may survive or vanish. Known array fields (`steps`, `questionsForOwner`, the profile's lists) are forced to arrays, known object fields (`titleTranslations`, `steps[].translations`, `hygiene`) to objects, and `null` fields are dropped.
+  - Migration: a collection still stored in the old layout (a string key holding a JSON array) is converted to a hash on first access, atomically and once, and the old key is deleted.
+- Record keys: `id` (nanoid) for most collections; briefings use `id = ${workerId}:${date}` so two racing `briefings/generate` calls return the same briefing; closing checks are keyed by `date`; the stall profile by `"profile"`.
+- `getAll` order (both drivers): `createdAt` (workers, lessons, pins, feedback; set by the store on insert), briefings by `createdAt` then `date`, mistakes by `loggedAt`, closing checks by `date`, then by key. Records saved before `createdAt` existed sort first.
+- Redis credentials come from `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, or, if that pair is not set, `KV_REST_API_URL` + `KV_REST_API_TOKEN` (the names Vercel's Upstash integration creates). Keys are `${STORE_PREFIX}:${collection}`, e.g. `prod:workers`. `STORE_PREFIX` defaults to `prod`, so local testing against the same database with `STORE_PREFIX=dev` never touches production data. With `STORE_DRIVER=redis` and neither pair set, every store call fails with an error naming the missing variables.
 
 The driver is picked with `STORE_DRIVER=file|redis`.
 
@@ -63,6 +72,7 @@ interface Worker {
   id: string; name: string; phone: string;      // phone in E.164 without "+": 60123456789
   language: Lang; startDate: string;
   optedIn: boolean; active: boolean;
+  createdAt?: string;                            // set by the store on insert
 }
 
 interface LessonStep {
@@ -89,12 +99,13 @@ interface Lesson {
 type BriefingReason = "pin" | "mistake" | "dont_understand" | "starter" | "rotation";
 
 interface Briefing {
-  id: string; token: string;                     // token = random 24 chars, used in /b/<token>
+  id: string; token: string;                     // id = `${workerId}:${date}`; token = random 24 chars, used in /b/<token>
   workerId: string; date: string;
   lessonId: string; reason: BriefingReason;
   sentAt?: string; startedAt?: string; completedAt?: string;
   hygiene?: Record<string, boolean>;             // itemId -> ticked
   understood?: boolean;                          // Understand ✓ / Don't understand ?
+  createdAt?: string;                            // set by the store on insert
 }
 
 interface Mistake {
@@ -104,11 +115,11 @@ interface Mistake {
 }
 
 interface ClosingCheck { date: string; allGood: boolean; at: string; }
-interface Pin { id: string; lessonId: string; dateFrom: string; dateTo: string; }
+interface Pin { id: string; lessonId: string; dateFrom: string; dateTo: string; createdAt?: string; }
 
 interface FeedbackDraft {
   id: string; workerId: string; textSrc: string; textTranslated: string;
-  status: "pending" | "approved" | "sent";
+  status: "pending" | "approved" | "sent"; createdAt?: string;
 }
 ```
 

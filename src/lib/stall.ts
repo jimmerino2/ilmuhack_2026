@@ -19,10 +19,8 @@ export async function getStall() {
 
 export async function saveProfile(profile: StallProfile): Promise<StallProfile> {
   const record = { ...profile, id: "profile" as const, approvedAt: nowIso() };
-  const saved = (await store.getById("stall-profile", "profile"))
-    ? await store.update("stall-profile", "profile", record)
-    : await store.insert("stall-profile", record);
-  const { id: _id, ...out } = saved!;
+  const saved = await store.upsert("stall-profile", record); // whole profile, last write wins
+  const { id: _id, ...out } = saved;
   void _id;
   return out;
 }

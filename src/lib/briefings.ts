@@ -17,7 +17,8 @@ export function briefingStatus(b: Briefing | undefined): BriefingStatus {
   return "not_sent";
 }
 
-// Two overlapping generate calls (cron + owner click) must not both create a briefing.
+// Serialises generate calls within one instance. Across instances, the natural briefing id
+// (`${workerId}:${date}`) + insertIfAbsent keeps it to one briefing per worker per date.
 let generateLock: Promise<unknown> = Promise.resolve();
 
 // Idempotent: one briefing per active, opted-in worker per date. Existing ones are untouched.
@@ -39,16 +40,16 @@ async function doGenerate(date: string): Promise<Briefing[]> {
     if (briefings.some((b) => b.workerId === w.id && b.date === date)) continue;
     const pick = pickLesson(w, { today: date, lessons, pins, mistakes, briefings, mistakeTypes });
     if (!pick) continue; // no published lesson yet
-    briefings.push(
-      await store.insert("briefings", {
-        id: `b_${nanoid(8)}`,
-        token: nanoid(24),
-        workerId: w.id,
-        date,
-        lessonId: pick.lessonId,
-        reason: pick.reason,
-      }),
-    );
+    // Natural key: if another instance generated this worker's briefing first, we get theirs.
+    const { item } = await store.insertIfAbsent("briefings", {
+      id: `${w.id}:${date}`,
+      token: nanoid(24),
+      workerId: w.id,
+      date,
+      lessonId: pick.lessonId,
+      reason: pick.reason,
+    });
+    briefings.push(item);
   }
   return briefings.filter((b) => b.date === date);
 }
@@ -123,8 +124,8 @@ export async function setHygiene(token: string, items: Record<string, boolean>):
   const known = new Set(hygieneItems.map((h) => h.id));
   const bad = Object.keys(items).filter((k) => !known.has(k));
   if (bad.length) throw validation(`Unknown hygiene item: ${bad.join(", ")}`);
-  const hygiene = { ...briefing.hygiene, ...items };
-  return (await store.update("briefings", briefing.id, { hygiene }))!;
+  // Merged inside the store's atomic update, so fast ticks hitting different instances all stick.
+  return (await store.update("briefings", briefing.id, { hygiene: items }, { mergeKeys: ["hygiene"] }))!;
 }
 
 // Short UI strings for the reply after Understand / Don't understand.
