@@ -1,0 +1,22 @@
+{
+  "workers": [
+    { "name": "Example Worker A", "phone": "60100000101", "language": "bn", "optedIn": true },
+    { "name": "Example Worker B", "phone": "60100000102", "language": "ne", "optedIn": false }
+  ],
+  "lessons": [
+    {
+      "instruction": "Before work, put on your mask, gloves, apron, shoe cover and cap.",
+      "category": "hygiene",
+      "mistakeTypeId": "hygiene"
+    },
+    {
+      "instruction": "Keep your phone away while working. Quick calls only.",
+      "category": "hygiene"
+    },
+    {
+      "instruction": "The soundbox says the amount paid. Tell the owner if the customer paid cash or e-wallet.",
+      "category": "pricing",
+      "mistakeTypeId": "wrong_price"
+    }
+  ]
+}

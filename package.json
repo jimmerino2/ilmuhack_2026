@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "ai-check": "tsx --env-file-if-exists=.env scripts/ai-check.ts"
+    "ai-check": "tsx --env-file-if-exists=.env scripts/ai-check.ts",
+    "load-real": "tsx --env-file-if-exists=.env scripts/load-real.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.41.1",

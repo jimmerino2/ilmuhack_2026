@@ -41,6 +41,8 @@ yarn-error.log*
 next-env.d.ts
 !.env.example
 /data/runtime/*.json
+# real worker phone numbers: copy data/real-setup.example.json
+/data/real-setup.json
 
 # ai-check output (audio clips, report)
 /tmp-audio/
