@@ -111,6 +111,7 @@ export type ErrorCode =
   | "UNAUTHORIZED"
   | "AI_ERROR"
   | "CONFLICT"
+  | "UNSUPPORTED_LANGUAGE"
   | "INTERNAL";
 
 export type ApiSuccess<T> = { ok: true; data: T };

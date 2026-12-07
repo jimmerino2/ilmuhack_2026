@@ -7,6 +7,7 @@ import * as store from "./store";
 import { hygieneItems, mistakeTypes } from "./static";
 import { computeStreak } from "./streak";
 import { audioPath } from "./urls";
+import { ttsSupports } from "@/lib/ai/tts";
 import type { Briefing, Worker } from "@/types";
 
 export type BriefingStatus = "completed" | "started" | "sent" | "not_sent";
@@ -100,7 +101,8 @@ export async function workerView(token: string) {
         text: s.text,
         icon: s.icon ?? null,
         imageUrl: s.imageUrl ?? null,
-        audioUrl: audioPath(lesson.id, s.stepNo, worker.language, v),
+        // null when no TTS provider speaks this language, so the page hides the play button.
+        audioUrl: ttsSupports(worker.language) ? audioPath(lesson.id, s.stepNo, worker.language, v) : null,
       })),
     },
     streak: computeStreak(worker, mistakes, checks, today()),

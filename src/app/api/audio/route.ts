@@ -2,8 +2,7 @@ import { z } from "zod";
 import { parseQuery, route, validation } from "@/lib/api";
 import { requireLesson } from "@/lib/lessons";
 import { langSchema } from "@/lib/schemas";
-import { tts } from "@/lib/ai/tts";
-import { isMock } from "@/lib/ai/provider";
+import { tts, ttsIsMock } from "@/lib/ai/tts";
 
 // AI / TTS / WhatsApp calls can take tens of seconds; the default Vercel limit is too short.
 export const maxDuration = 60;
@@ -17,6 +16,7 @@ const query = z.object({
 });
 
 // Public: generates speech on demand from the step's translation (audio is never stored).
+// 422 UNSUPPORTED_LANGUAGE when no configured TTS provider speaks `lang`.
 export const GET = route(async (req) => {
   const { lesson: id, step, lang } = parseQuery(req, query);
   const lesson = await requireLesson(id);
@@ -34,7 +34,7 @@ export const GET = route(async (req) => {
     headers: {
       "Content-Type": "audio/mpeg",
       // Mock audio is silence: don't let browsers pin it for a year once a real key is set.
-      "Cache-Control": isMock("TTS_API_KEY")
+      "Cache-Control": ttsIsMock()
         ? "public, max-age=60"
         : "public, max-age=31536000, immutable",
     },

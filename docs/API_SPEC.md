@@ -13,7 +13,7 @@ Priority: **P0** = needed for the demo · **P1** = makes the WhatsApp flow work 
 // success
 { "ok": true, "data": ... }
 // error
-{ "ok": false, "error": { "code": "NOT_FOUND" | "VALIDATION" | "UNAUTHORIZED" | "AI_ERROR" | "CONFLICT" | "INTERNAL", "message": string } }
+{ "ok": false, "error": { "code": "NOT_FOUND" | "VALIDATION" | "UNAUTHORIZED" | "AI_ERROR" | "CONFLICT" | "UNSUPPORTED_LANGUAGE" | "INTERNAL", "message": string } }
 ```
 
 - **Owner endpoints:** header `x-owner-token: <OWNER_TOKEN>` (from env). Keep it simple: one stall, one owner.
@@ -182,7 +182,7 @@ Worker view response (`GET /api/b/:token`), already in the worker's language:
   "hygiene": [{ "id": "mask", "label": "মাস্ক", "icon": "😷" }],
   "lesson": {
     "id": "l_cup_clip", "title": "...",
-    "steps": [{ "stepNo": 1, "text": "...", "icon": "🔵", "audioUrl": "/api/audio?lesson=l_cup_clip&step=1&lang=bn" }]
+    "steps": [{ "stepNo": 1, "text": "...", "icon": "🔵", "audioUrl": "/api/audio?lesson=l_cup_clip&step=1&lang=bn" }]   // audioUrl null when no TTS provider speaks the language
   },
   "streak": 6,
   "status": { "startedAt": null, "completedAt": null }
@@ -227,7 +227,7 @@ Save which rule fired in `reason`, so the owner's page can show "why this lesson
 ### 4.8 Audio (public)
 | P | Method | Path | Query | Returns |
 |---|---|---|---|---|
-| P0 | GET | `/api/audio` | `?lesson=&step=&lang=` (`step=all` reads the whole lesson as one clip, used for the WhatsApp audio message) | `audio/mpeg`, with `Cache-Control: public, max-age=31536000, immutable` |
+| P0 | GET | `/api/audio` | `?lesson=&step=&lang=` (`step=all` reads the whole lesson as one clip, used for the WhatsApp audio message) | `audio/mpeg`, with `Cache-Control: public, max-age=31536000, immutable`. `422 UNSUPPORTED_LANGUAGE` if no configured TTS provider speaks `lang` |
 
 Generates TTS on demand from the step's translation. Add `&v=<lesson updatedAt>` to the URL so edited lessons get fresh audio.
 
@@ -277,6 +277,26 @@ Audio messages on WhatsApp use `{ type: "audio", audio: { link: "<public /api/au
 
 One provider wrapper with an OpenAI-style interface (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`), so you can swap in the ILMU API if it's compatible. Every function returns validated JSON (parse with zod, retry once on failure).
 
+- **JSON mode:** `response_format: json_object` is sent; if the server rejects it, the process falls back to prompt-only JSON (or set `LLM_JSON_MODE=false`).
+- **Retry:** once, after invalid JSON / schema failure (the model is told what was wrong) or a transient error (network, 408, 429, 5xx). Auth and other 4xx errors are not retried. Final failure → `502 AI_ERROR`.
+- **Logging:** every call logs `[ai] <function> ok|FAILED <ms> tokens=<prompt>+<completion>`; `aiStats()` keeps per-function averages.
+- **Dish names:** after translation, every Chinese dish name in the source (with its English name, e.g. `滑雞 Sliced Chicken`) and every menu English name must appear verbatim. A failed check triggers the retry with the names spelled out. If it still fails, that item keeps the source text.
+- **Grounding check:** numbers (times, temperatures, amounts, prices) and Chinese text in a generated lesson must appear in the instruction or the Stall Profile. Anything else is added to `questionsForOwner` as "Check step N: "75" is not in the Stall Profile…".
+- **STT:** accepts webm, ogg (WhatsApp voice notes, opus), m4a/mp4, mp3, wav; other formats → `400 VALIDATION`. Files are renamed to a matching extension before upload.
+- **TTS:** `TTS_PROVIDER=auto|openai|google`. Language support:
+
+  | Lang | OpenAI (`TTS_API_KEY`) | Google (`GOOGLE_TTS_API_KEY`) |
+  |---|---|---|
+  | en | ✓ | ✓ en-US |
+  | ms | ✓ | ✓ ms-MY |
+  | zh | ✓ | ✓ cmn-TW |
+  | bn | – | ✓ bn-IN |
+  | ne | ✓ | – |
+  | my | – | – |
+  | id | ✓ | ✓ id-ID |
+
+  `auto` picks the first provider (OpenAI, then Google) that has a key and speaks the language. Unsupported → `422 UNSUPPORTED_LANGUAGE`, and the worker view returns `audioUrl: null` for that language. Clips are cached in memory by (provider, lang, text hash), 200 entries per instance. In mock mode (no TTS key) every language returns a short silent MP3.
+
 | Function | Input | Output |
 |---|---|---|
 | `buildLesson(instruction, profile)` | owner text + full Stall Profile | `{ title, category, steps[{text, icon}], questionsForOwner[] }` |
@@ -311,11 +331,20 @@ UPSTASH_REDIS_REST_URL=   # redis driver; if empty, KV_REST_API_URL is used
 UPSTASH_REDIS_REST_TOKEN= # redis driver; if empty, KV_REST_API_TOKEN is used
 KV_REST_API_URL=          # set automatically by Vercel's Upstash integration
 KV_REST_API_TOKEN=
-LLM_BASE_URL=
-LLM_API_KEY=
-LLM_MODEL=
-STT_API_KEY=
-TTS_API_KEY=
+LLM_BASE_URL=           # OpenAI-compatible chat API (empty = OpenAI)
+LLM_API_KEY=            # empty = mock AI
+LLM_MODEL=              # default gpt-4o-mini
+LLM_VISION_MODEL=       # for readMenu (menu photo); default LLM_MODEL
+LLM_JSON_MODE=          # false if the server rejects response_format (auto-detected too)
+STT_API_KEY=            # empty = mock transcription
+STT_BASE_URL=           # default OpenAI
+STT_MODEL=              # default whisper-1
+TTS_PROVIDER=auto       # auto | openai | google (auto: first provider with a key that speaks the language)
+TTS_API_KEY=            # OpenAI TTS
+TTS_BASE_URL=           # default OpenAI
+TTS_MODEL=              # default gpt-4o-mini-tts
+TTS_VOICE=              # default alloy
+GOOGLE_TTS_API_KEY=     # Google Cloud Text-to-Speech (adds Bengali)
 WA_TOKEN=               # Meta Cloud API access token
 WA_PHONE_NUMBER_ID=
 WA_VERIFY_TOKEN=

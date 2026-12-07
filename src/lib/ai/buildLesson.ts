@@ -3,6 +3,7 @@ import { stallFile } from "../static";
 import { isMock, chatJson } from "./provider";
 import { systemPrompt } from "./prompts";
 import { LessonDraftSchema, type LessonDraft } from "./schemas";
+import { flagsAsQuestions, groundingFlags } from "./grounding";
 
 const TASK = `You turn the owner's instruction into ONE short training lesson for foreign kitchen/serving staff.
 Return JSON: {"title": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
@@ -15,12 +16,20 @@ export async function buildLesson(
 ): Promise<LessonDraft> {
   if (isMock()) return mockLesson(instruction, hint?.category);
   const hintLine = hint?.category ? `\nCategory (set by owner): ${hint.category}` : "";
-  const draft = await chatJson({
+  const raw = await chatJson({
+    label: "buildLesson",
     system: systemPrompt(TASK, profile),
     user: `Owner's instruction:\n${instruction}${hintLine}`,
     schema: LessonDraftSchema,
   });
-  return hint?.category ? { ...draft, category: hint.category } : draft;
+  const draft = hint?.category ? { ...raw, category: hint.category } : raw;
+  return withGroundingQuestions(draft, instruction, profile);
+}
+
+// Anything the model wrote that is not in the instruction or profile becomes an owner question.
+export function withGroundingQuestions(draft: LessonDraft, instruction: string, profile: StallFile): LessonDraft {
+  const extra = flagsAsQuestions(groundingFlags(draft, instruction, profile));
+  return extra.length ? { ...draft, questionsForOwner: [...draft.questionsForOwner, ...extra] } : draft;
 }
 
 const CATEGORY_WORDS: [LessonCategory, RegExp][] = [

@@ -14,6 +14,7 @@ import {
 } from "./whatsapp";
 import { absoluteUrl, audioLink, briefingLink } from "./urls";
 import { transcribe } from "@/lib/ai/transcribe";
+import { ttsSupports } from "@/lib/ai/tts";
 import { isOptInReply, joinConfirmedText } from "./waText";
 import type { Worker } from "@/types";
 
@@ -110,7 +111,7 @@ async function sendBriefingPack(worker: Worker): Promise<void> {
     if (s.imageUrl) await sendImage(to, absoluteUrl(s.imageUrl), text);
     else await sendText(to, text);
   }
-  await sendAudio(to, audioLink(lesson.id, "all", lang, lesson.updatedAt ?? lesson.createdAt));
+  if (ttsSupports(lang)) await sendAudio(to, audioLink(lesson.id, "all", lang, lesson.updatedAt ?? lesson.createdAt));
   await sendButtons(to, `🔗 ${link}`, [
     { id: "UNDERSTOOD", title: pick(BTN.understood, lang) },
     { id: "DONT_UNDERSTAND", title: pick(BTN.dont, lang) },

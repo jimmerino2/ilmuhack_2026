@@ -23,6 +23,7 @@ export async function draftFeedback(
     return { textSrc: praise + tip };
   }
   return chatJson({
+    label: "draftFeedback",
     system: systemPrompt(TASK),
     user: JSON.stringify({
       worker: worker.name,

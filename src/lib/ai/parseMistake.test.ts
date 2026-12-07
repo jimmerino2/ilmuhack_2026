@@ -15,3 +15,10 @@ describe("parseMistake (mock)", () => {
     expect(r.mistakeTypeId).toBe("wrong_customer");
   });
 });
+
+describe("parseMistake (mock) in Malay", () => {
+  it("reads 'Ali bagi cup 12 punya nasi kat meja salah' as Ali, wrong_customer", async () => {
+    const r = await parseMistake("Ali bagi cup 12 punya nasi kat meja salah", workers, mistakeTypes);
+    expect(r).toMatchObject({ workerId: "w_ali", mistakeTypeId: "wrong_customer" });
+  });
+});

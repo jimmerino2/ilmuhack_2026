@@ -21,6 +21,7 @@ export async function draftProfile(
     };
   }
   const out = await chatJson({
+    label: "draftProfile",
     system: systemPrompt(TASK),
     user: `Answers: ${JSON.stringify(answers)}\nMenu: ${JSON.stringify(menu as MenuItem[])}`,
     schema: ProfileDraftSchema,

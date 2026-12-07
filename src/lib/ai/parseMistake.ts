@@ -10,13 +10,13 @@ export interface ParsedMistake {
   note: string;
 }
 
-const TASK = `The owner describes a mistake a worker made. Pick the worker and the mistake type.
+const TASK = `The owner describes a mistake a worker made, in English, Malay or Chinese (often mixed). Pick the worker and the mistake type.
 Mistake types (use the id exactly as given in the user message):
 - wrong_customer: a dish went to the wrong customer or cup number.
 - wrong_dish: the worker served a different dish than ordered (e.g. 滑雞 Sliced Chicken instead of 雞絲 Shredded Chicken, 鮮蝦 Prawn instead of 蝦雲吞 Prawn Wantan).
 - wrong_price: the wrong amount was collected.
 - hygiene, prep, cleaning: as named.
-Return JSON: {"workerId": string|null, "mistakeTypeId": string|null, "note": short summary in English}.
+Return JSON: {"workerId": string|null, "mistakeTypeId": string|null, "note": short summary in English, keeping numbers (e.g. cup 12)}.
 Use null when you cannot tell. Never guess a worker or type.`;
 
 export async function parseMistake(
@@ -27,6 +27,7 @@ export async function parseMistake(
   const draft = isMock()
     ? mockParse(text, workers, mistakeTypes)
     : await chatJson({
+        label: "parseMistake",
         system: systemPrompt(TASK),
         user: `Workers: ${JSON.stringify(workers)}\nMistake types: ${JSON.stringify(mistakeTypes)}\nOwner said: ${text}`,
         schema: MistakeDraftSchema,
@@ -43,8 +44,8 @@ export async function parseMistake(
 
 const TYPE_WORDS: [string, RegExp][] = [
   ["wrong_dish", /wrong (dish|order|food)|different dish|instead of|shredded|sliced|wantan|prawn/i],
-  ["wrong_customer", /customer|table|cup|wrong person/i],
-  ["wrong_price", /price|rm\s?\d|charge|change|amount/i],
+  ["wrong_customer", /customer|table|cup|wrong person|meja|pelanggan/i],
+  ["wrong_price", /price|rm\s?\d|charge|change|amount|harga|duit/i],
   ["hygiene", /mask|glove|apron|cap|shoe|hygiene|phone/i],
   ["cleaning", /clean|wash|dirty/i],
   ["prep", /prep|cut|chop|vegetable|chicken/i],

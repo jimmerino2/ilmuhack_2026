@@ -15,6 +15,7 @@ export async function readMenu(imageBase64: string, mimeType = "image/jpeg"): Pr
     }));
   }
   const out = await chatJson({
+    label: "readMenu",
     system: systemPrompt(TASK),
     user: "Read this menu.",
     schema: MenuItemsSchema,
