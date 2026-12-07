@@ -71,3 +71,32 @@ describe("mergeRecord (mirrored by the redis Lua script)", () => {
       .toEqual({ id: "a", hygiene: { mask: true, gloves: true } });
   });
 });
+
+describe("deep merge with $if guards (mergeKeys)", () => {
+  const lesson = {
+    id: "l", title: "T",
+    titleTranslations: { ms: "T-ms" },
+    steps: [{ text: "a", translations: { ms: "a-ms" } }, { text: "b", translations: {} }],
+  };
+  it("merges arrays by index and objects by key", () => {
+    const next = mergeRecord(lesson, {
+      titleTranslations: { bn: "T-bn" },
+      steps: [{ translations: { bn: "a-bn" } }, { translations: { bn: "b-bn" } }],
+    }, "id", "l", ["titleTranslations", "steps"]);
+    expect(next.titleTranslations).toEqual({ ms: "T-ms", bn: "T-bn" });
+    expect(next.steps).toEqual([{ text: "a", translations: { ms: "a-ms", bn: "a-bn" } }, { text: "b", translations: { bn: "b-bn" } }]);
+  });
+  it("skips an element whose guard doesn't match (text changed meanwhile)", () => {
+    const next = mergeRecord(lesson, {
+      steps: [{ $if: { text: "a" }, translations: { bn: "a-bn" } }, { $if: { text: "OLD b" }, translations: { bn: "stale" } }],
+    }, "id", "l", ["steps"]);
+    expect((next.steps as typeof lesson.steps)[1].translations).toEqual({});
+    expect((next.steps as typeof lesson.steps)[0].translations).toEqual({ ms: "a-ms", bn: "a-bn" });
+  });
+  it("a failing top-level guard skips the whole update", () => {
+    expect(mergeRecord(lesson, { $if: { title: "OLD" }, titleTranslations: { bn: "x" } }, "id", "l", ["titleTranslations"])).toBe(lesson);
+  });
+  it("keys without mergeKeys are still replaced", () => {
+    expect(mergeRecord(lesson, { titleTranslations: { bn: "x" } }, "id", "l").titleTranslations).toEqual({ bn: "x" });
+  });
+});

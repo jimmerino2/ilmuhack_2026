@@ -45,7 +45,7 @@ data/
 - `redis` driver (production, safe across many instances): each collection is a Redis **hash**; field = record key, value = record JSON.
   - `getAll` = `HGETALL`, then sorted (hashes are unordered). `getById` = `HGET`. `remove` = `HDEL`.
   - `insert` = `HSETNX`: an existing key fails with `409 CONFLICT`. `insertIfAbsent` returns the existing record instead (used where the key is natural, so racing creates converge).
-  - `update(collection, key, patch)` is one atomic Lua `EVAL`: read, shallow-merge the patch's top-level keys, write, return. Concurrent updates of different fields never overwrite each other. `briefing.hygiene` is merged one level deeper, so fast ticks all stick. A patch can't change the key.
+  - `update(collection, key, patch, { mergeKeys? })` is one atomic Lua `EVAL`: read, merge, write, return. Top-level keys are replaced, except `mergeKeys`, which are deep-merged (objects by key, arrays by index). That way `briefing.hygiene` ticks, and translations into different languages (`titleTranslations`, `steps[].translations`), never overwrite each other. Guards: an object in the patch may carry `"$if": { field: value }`. If the stored object's field differs, that object is skipped; a top-level `$if` skips the whole update. Translations use this, so they're never written onto text the owner just changed. A patch can't change the key.
   - `upsert` replaces the whole record (`HSET`, last write wins): closing checks and the stall profile.
   - Every read is normalised, because Lua's cjson can't tell an empty array from an empty object: Redis writes both as `{}`, and Upstash writes both as `[]`. `null` may survive or vanish. Known array fields (`steps`, `questionsForOwner`, the profile's lists) are forced to arrays, known object fields (`titleTranslations`, `steps[].translations`, `hygiene`) to objects, and `null` fields are dropped.
   - Migration: a collection still stored in the old layout (a string key holding a JSON array) is converted to a hash on first access, atomically and once, and the old key is deleted.
@@ -162,6 +162,7 @@ interface FeedbackDraft {
 | P0 | PATCH | `/api/lessons/:id` | `{ title?, steps?, category?, mistakeTypeId? }` | `Lesson` |
 | P0 | POST | `/api/lessons/:id/publish` | – | translates into every active worker language → `status: "published"` |
 | P1 | DELETE | `/api/lessons/:id` | – | `{ deleted: true }` |
+| P1 | POST | `/api/lessons/:id/translate` | `{ langs?: Lang[], force?: boolean }` | `{ lesson, translated: Lang[], skipped: Lang[], failed: [{ lang, error }] }`. Translates title + steps into each language in parallel; default `langs` = every active worker's language. Without `force`, only languages that are missing (or hold mock `[xx] …` text) are translated. English (the source) is always skipped. All requested languages failed → `502 AI_ERROR`; partial failure → 200 with `failed` |
 | P1 | POST | `/api/lessons/:id/answer` | `{ answers: [{ question, answer }] }` (1–20) | `Lesson`: regenerated with the answers. Answered questions are removed (matched case- and space-insensitively), open and new ones stay. Answers are appended to `sourceText`. Translations are kept only for unchanged steps. **Always back to `status: "draft"`**, even if it was published. Blank answers don't count; all blank → 400 |
 
 `generate` pipeline: (audio → speech-to-text) → LLM with the **full Stall Profile** + the grounding rules → `{ title, category, steps[{text, icon}], questionsForOwner[] }`.
@@ -176,7 +177,7 @@ interface FeedbackDraft {
 ### 4.5 Briefings
 | P | Method | Path | Auth | Body / query | Returns |
 |---|---|---|---|---|---|
-| P0 | POST | `/api/briefings/generate` | owner or cron | `{ date? }` | `Briefing[]`. **Idempotent**: one per worker per date; existing ones are returned unchanged |
+| P0 | POST | `/api/briefings/generate` | owner or cron | `{ date? }` | `Briefing[]`. **Idempotent**: one per worker per date; existing ones are returned unchanged. **Lazy translation:** each day's picked lesson is translated into the worker's language if it isn't yet (one LLM call per missing lesson × language, saved to the lesson, then never again). A failed translation is logged and that briefing shows the English source; generate never fails because of it. Skipped in mock mode, so no fake text is saved |
 | P0 | GET | `/api/briefings` | owner | `?date=` | `Briefing[]` + `workerName`, `lessonTitle`, `status`, `link` (full `/b/<token>` URL), `waShareLink` (`wa.me/<phone>?text=…` greeting + link in the worker's language) |
 | P1 | POST | `/api/briefings/:id/send` | owner | – | `{ sent, mock, reason?, link, waShareLink, briefing }`. Sends `daily_briefing_ready` to that worker now (opted in, briefing window or `DEMO_IGNORE_WINDOW`) and sets `sentAt`. Mock mode sends nothing and leaves `sentAt` unset; use `waShareLink`. Briefing ids contain `:`; raw or percent-encoded both work |
 | P0 | GET | `/api/b/:token` | token | – | worker view (below) |

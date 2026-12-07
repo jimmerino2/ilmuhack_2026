@@ -263,3 +263,33 @@ Latency this run: buildLesson 1.73 s (2,013 in / 222 out tokens), translateSteps
   already published and never go through `publish`, which is the only place translation runs. Fix options:
   (a) the owner re-publishes each starter (one LLM call per language per lesson), or (b) translate starters
   once when they're seeded. Needs your call.
+
+## Lazy translation (7 Dec 2026)
+
+- **`briefings/generate` translates on first need.** After the briefings for a date exist, every
+  (picked lesson, worker language) pair that lacks a translation is translated in parallel and saved to the
+  lesson. Later generates find it and make no call. It runs for existing briefings too, so lessons picked
+  while in mock mode get translated once a key exists. This resolves the starter gap from the previous
+  entry (Ali bn and Ram ne were getting English).
+- **Failures never fail generate.** The error is logged (`[generate] … falls back to English`) and that
+  worker's page shows the English source with an `en-US` speak tag.
+- **Skipped in mock mode (decision).** A mock translation is fake `[bn] …` text. Saving it would make
+  lessons look translated forever. For the same reason, any `[xx] …` translation counts as missing, so text
+  that publish saved in mock mode is replaced once a real LLM is set.
+- **Atomic and safe under concurrency (decision): `store.update` `mergeKeys` became a deep merge** (objects
+  by key, arrays by index) with `$if` guards, in both the JS file driver and the Lua script.
+  - Translations into different languages of the same lesson, from different instances, never overwrite
+    each other. Verified on Upstash with 2 processes × 10 languages: 20/20 title and 100/100 step
+    translations kept.
+  - Each step's translation is guarded by its text, and the whole patch by the title. A translation is
+    never saved onto text the owner edited meanwhile. Both guards were verified on Upstash.
+  - `devtest:*` keys were deleted afterwards.
+- **English is never "translated".** It's the source. Publish used to make an LLM call to translate English
+  into English and store `en` copies; that call is gone, and old `en` copies are harmless.
+- **`POST /api/lessons/:id/translate { langs?, force? }`** (owner), default = active worker languages. I
+  added `force` so the owner can redo a bad translation. When every language fails it returns `502 AI_ERROR`;
+  a partial failure returns 200 with `failed`.
+- **`briefings/generate` got `maxDuration = 60`** because it can now call the LLM.
+- Tests: fake translator, where the first generate translates and saves and the second makes 0 calls. Also
+  the English fallback on failure, no calls in mock mode, translateLessonTo skip/force/failure, mock-tag healing,
+  and deep-merge guards. 132 tests in total.

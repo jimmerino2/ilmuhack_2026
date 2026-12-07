@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
 import { notFound, validation } from "./api";
 import { today } from "./dates";
-import { listLessons, requireLesson } from "./lessons";
+import { ensureTranslations, listLessons, requireLesson } from "./lessons";
 import { speakableLesson } from "./speech";
 import { pickLesson } from "./scheduler";
 import * as store from "./store";
@@ -55,7 +55,12 @@ async function doGenerate(date: string): Promise<Briefing[]> {
     });
     briefings.push(item);
   }
-  return briefings.filter((b) => b.date === date);
+  const today = briefings.filter((b) => b.date === date);
+  // Lazy translation: each picked lesson gets the worker's language now if it lacks it.
+  // Never fails the generate; a failed language falls back to English for that briefing.
+  const langOf = new Map(workers.map((w) => [w.id, w.language]));
+  await ensureTranslations(today.flatMap((b) => (langOf.has(b.workerId) ? [{ lessonId: b.lessonId, lang: langOf.get(b.workerId)! }] : [])));
+  return today;
 }
 
 export async function listBriefings(date: string = today()) {

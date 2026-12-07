@@ -314,7 +314,7 @@ generate starter lessons → go to **Lesson review**.
          "Opening time: 7:30 or 7:45 am? When do staff arrive to prep?",
          "… 5 more"
        ],
-       "approvedAt": "2026-12-07T09:54:28.757Z"
+       "approvedAt": "2026-12-07T10:07:00.760Z"
      }
    }
    ```
@@ -326,7 +326,7 @@ generate starter lessons → go to **Lesson review**.
      "ok": true,
      "data": [
        {
-         "id": "l_6cs_g4xBZG",
+         "id": "l_vtH6DXwFzU",
          "title": "Hygiene kit",
          "titleTranslations": {},
          "category": "hygiene",
@@ -347,11 +347,11 @@ generate starter lessons → go to **Lesson review**.
            "When must staff put on the full hygiene kit (on arrival, before prep, before serving)?",
            "… 1 more"
          ],
-         "createdAt": "2026-12-07T09:54:28.769Z",
-         "updatedAt": "2026-12-07T09:54:28.769Z"
+         "createdAt": "2026-12-07T10:07:00.774Z",
+         "updatedAt": "2026-12-07T10:07:00.774Z"
        },
        {
-         "id": "l_xaWyndJOnz",
+         "id": "l_0F2lrS6yPc",
          "title": "Blue cup + clip serving",
          "titleTranslations": {},
          "category": "serving",
@@ -372,8 +372,8 @@ generate starter lessons → go to **Lesson review**.
            "Where do the numbered cups go (customer table or counter)?",
            "… 2 more"
          ],
-         "createdAt": "2026-12-07T09:54:28.769Z",
-         "updatedAt": "2026-12-07T09:54:28.769Z"
+         "createdAt": "2026-12-07T10:07:00.774Z",
+         "updatedAt": "2026-12-07T10:07:00.774Z"
        }
      ]
    }
@@ -390,7 +390,7 @@ Order: list drafts → open one → edit or answer questions → publish.
      "ok": true,
      "data": [
        {
-         "id": "l_6cs_g4xBZG",
+         "id": "l_vtH6DXwFzU",
          "title": "Hygiene kit",
          "titleTranslations": {},
          "category": "hygiene",
@@ -411,11 +411,11 @@ Order: list drafts → open one → edit or answer questions → publish.
            "When must staff put on the full hygiene kit (on arrival, before prep, before serving)?",
            "… 1 more"
          ],
-         "createdAt": "2026-12-07T09:54:28.769Z",
-         "updatedAt": "2026-12-07T09:54:28.769Z"
+         "createdAt": "2026-12-07T10:07:00.774Z",
+         "updatedAt": "2026-12-07T10:07:00.774Z"
        },
        {
-         "id": "l_xaWyndJOnz",
+         "id": "l_0F2lrS6yPc",
          "title": "Blue cup + clip serving",
          "titleTranslations": {},
          "category": "serving",
@@ -436,8 +436,8 @@ Order: list drafts → open one → edit or answer questions → publish.
            "Where do the numbered cups go (customer table or counter)?",
            "… 2 more"
          ],
-         "createdAt": "2026-12-07T09:54:28.769Z",
-         "updatedAt": "2026-12-07T09:54:28.769Z"
+         "createdAt": "2026-12-07T10:07:00.774Z",
+         "updatedAt": "2026-12-07T10:07:00.774Z"
        },
        "… 1 more"
      ]
@@ -451,7 +451,7 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "l_h98lujVOUS",
+       "id": "l_LDGC6vIuBX",
        "title": "Wipe the table after each",
        "titleTranslations": {},
        "category": "cleaning",
@@ -470,8 +470,8 @@ Order: list drafts → open one → edit or answer questions → publish.
        "questionsForOwner": [
          "(Mock mode, no AI key) Please check the steps and add any missing time, temperature, amount or price."
        ],
-       "createdAt": "2026-12-07T09:54:28.779Z",
-       "updatedAt": "2026-12-07T09:54:28.779Z"
+       "createdAt": "2026-12-07T10:07:00.787Z",
+       "updatedAt": "2026-12-07T10:07:00.787Z"
      }
    }
    ```
@@ -526,7 +526,7 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "l_h98lujVOUS",
+       "id": "l_LDGC6vIuBX",
        "title": "Table and cup after each customer",
        "titleTranslations": {},
        "category": "cleaning",
@@ -545,8 +545,8 @@ Order: list drafts → open one → edit or answer questions → publish.
        "questionsForOwner": [
          "(Mock mode, no AI key) Please check the steps and add any missing time, temperature, amount or price."
        ],
-       "createdAt": "2026-12-07T09:54:28.779Z",
-       "updatedAt": "2026-12-07T09:54:28.823Z"
+       "createdAt": "2026-12-07T10:07:00.787Z",
+       "updatedAt": "2026-12-07T10:07:00.831Z"
      }
    }
    ```
@@ -557,7 +557,7 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "l_h98lujVOUS",
+       "id": "l_LDGC6vIuBX",
        "title": "Table and cup after each customer",
        "titleTranslations": {},
        "category": "cleaning",
@@ -576,8 +576,8 @@ Order: list drafts → open one → edit or answer questions → publish.
        "questionsForOwner": [
          "(Mock mode, no AI key) Please check the steps and add any missing time, temperature, amount or price."
        ],
-       "createdAt": "2026-12-07T09:54:28.779Z",
-       "updatedAt": "2026-12-07T09:54:28.833Z"
+       "createdAt": "2026-12-07T10:07:00.787Z",
+       "updatedAt": "2026-12-07T10:07:00.841Z"
      }
    }
    ```
@@ -587,10 +587,9 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "l_h98lujVOUS",
+       "id": "l_LDGC6vIuBX",
        "title": "Table and cup after each customer",
        "titleTranslations": {
-         "en": "Table and cup after each customer",
          "bn": "[bn] Table and cup after each customer",
          "ne": "[ne] Table and cup after each customer"
        },
@@ -604,7 +603,6 @@ Order: list drafts → open one → edit or answer questions → publish.
            "text": "Wipe the table after each customer leaves",
            "icon": "📌",
            "translations": {
-             "en": "Wipe the table after each customer leaves",
              "bn": "[bn] Wipe the table after each customer leaves",
              "ne": "[ne] Wipe the table after each customer leaves"
            }
@@ -614,12 +612,65 @@ Order: list drafts → open one → edit or answer questions → publish.
        "questionsForOwner": [
          "(Mock mode, no AI key) Please check the steps and add any missing time, temperature, amount or price."
        ],
-       "createdAt": "2026-12-07T09:54:28.779Z",
-       "updatedAt": "2026-12-07T09:54:28.842Z"
+       "createdAt": "2026-12-07T10:07:00.787Z",
+       "updatedAt": "2026-12-07T10:07:00.851Z"
      }
    }
    ```
-7. `DELETE /api/lessons/:id` → `{ deleted: true }` (also removes pins to it).
+7. Translate on demand: `POST /api/lessons/:id/translate` `{ langs?: [...], force?: false }`. You rarely
+   need it: publish translates, and `briefings/generate` translates a lesson the first time a worker
+   needs it. Use it for a "Translate now" button (e.g. after adding a worker with a new language), or
+   with `force: true` to redo a bad translation. `skipped` lists languages already done (and English,
+   the source); `failed` lists languages to retry. Example (mock mode, so the text is tagged `[bn]`):
+   ```json
+   {
+     "ok": true,
+     "data": {
+       "lesson": {
+         "id": "l_cup_clip",
+         "title": "Blue cup + clip serving",
+         "titleTranslations": {
+           "en": "Blue cup + clip serving",
+           "ms": "Hidangan cawan biru + klip",
+           "bn": "[bn] Blue cup + clip serving"
+         },
+         "category": "serving",
+         "sourceText": "Stall Profile: §4 Serving system; Pricing; Payment",
+         "status": "published",
+         "isStarter": true,
+         "starterOrder": 2,
+         "mistakeTypeId": "wrong_customer",
+         "steps": [
+           {
+             "stepNo": 1,
+             "text": "Each blue cup has a number.",
+             "icon": "🔵",
+             "translations": {
+               "en": "Each blue cup has a number.",
+               "ms": "Setiap cawan biru ada nombor.",
+               "bn": "[bn] Each blue cup has a number."
+             }
+           },
+           "… 6 more"
+         ],
+         "questionsForOwner": [
+           "Where do the numbered cups go (customer table or counter)?",
+           "… 2 more"
+         ],
+         "createdAt": "2026-12-03T00:00:00+08:00"
+       },
+       "translated": [
+         "bn"
+       ],
+       "skipped": [
+         "en",
+         "… 1 more"
+       ],
+       "failed": []
+     }
+   }
+   ```
+8. `DELETE /api/lessons/:id` → `{ deleted: true }` (also removes pins to it).
 
 ## 3. Workers
 
@@ -639,7 +690,7 @@ Order: list drafts → open one → edit or answer questions → publish.
          "streak": 0,
          "todayBriefing": {
            "id": "w_ali:2026-12-07",
-           "token": "tqcuts0mEGNtaeX57vdd0EDy",
+           "token": "vkz9VRZ9Ixr9ullXzinfU7c6",
            "lessonId": "l_hygiene_kit",
            "status": "completed"
          }
@@ -655,7 +706,7 @@ Order: list drafts → open one → edit or answer questions → publish.
          "streak": 0,
          "todayBriefing": {
            "id": "w_ram:2026-12-07",
-           "token": "aB1t-TsqXzb6TfAUbGuzF3iu",
+           "token": "8H6B6zZeUY27FC8jwL05VMPH",
            "lessonId": "l_hygiene_kit",
            "status": "not_sent"
          }
@@ -671,14 +722,14 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "w_iGTQlJEU",
+       "id": "w_XK0UBua9",
        "name": "Kyaw",
        "phone": "60100000003",
        "language": "my",
        "startDate": "2026-12-07",
        "optedIn": false,
        "active": true,
-       "createdAt": "2026-12-07T09:54:28.851Z"
+       "createdAt": "2026-12-07T10:07:00.869Z"
      }
    }
    ```
@@ -701,14 +752,14 @@ Order: list drafts → open one → edit or answer questions → publish.
    {
      "ok": true,
      "data": {
-       "id": "w_iGTQlJEU",
+       "id": "w_XK0UBua9",
        "name": "Kyaw",
        "phone": "60100000003",
        "language": "my",
        "startDate": "2026-12-07",
        "optedIn": true,
        "active": true,
-       "createdAt": "2026-12-07T09:54:28.851Z"
+       "createdAt": "2026-12-07T10:07:00.869Z"
      }
    }
    ```
@@ -767,28 +818,28 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
      "data": [
        {
          "id": "w_ali:2026-12-07",
-         "token": "tqcuts0mEGNtaeX57vdd0EDy",
+         "token": "vkz9VRZ9Ixr9ullXzinfU7c6",
          "workerId": "w_ali",
          "date": "2026-12-07",
          "lessonId": "l_hygiene_kit",
          "reason": "starter",
-         "createdAt": "2026-12-07T09:54:28.896Z",
+         "createdAt": "2026-12-07T10:07:00.915Z",
          "workerName": "Ali",
-         "link": "http://localhost:3000/b/tqcuts0mEGNtaeX57vdd0EDy",
+         "link": "http://localhost:3000/b/vkz9VRZ9Ixr9ullXzinfU7c6",
          "waShareLink": "https://wa.me/60100000001?text=%E0%A6%B6%E0%A7%81%E0%A6%AD%20%E0%A6%B8%E0%A6%95%E0%A6%BE%E0%A6%B2%20Ali!%20%E2%98%80%EF%…",
          "lessonTitle": "Hygiene kit",
          "status": "not_sent"
        },
        {
-         "id": "w_iGTQlJEU:2026-12-07",
-         "token": "5v8t5Rv4D7qAG63x3pkbVOyI",
-         "workerId": "w_iGTQlJEU",
+         "id": "w_XK0UBua9:2026-12-07",
+         "token": "LMqT5Mbq3wq6CAz_gIM56D4Z",
+         "workerId": "w_XK0UBua9",
          "date": "2026-12-07",
          "lessonId": "l_hygiene_kit",
          "reason": "starter",
-         "createdAt": "2026-12-07T09:54:28.896Z",
+         "createdAt": "2026-12-07T10:07:00.916Z",
          "workerName": "Kyaw",
-         "link": "http://localhost:3000/b/5v8t5Rv4D7qAG63x3pkbVOyI",
+         "link": "http://localhost:3000/b/LMqT5Mbq3wq6CAz_gIM56D4Z",
          "waShareLink": "https://wa.me/60100000003?text=%E1%80%99%E1%80%84%E1%80%BA%E1%80%B9%E1%80%82%E1%80%9C%E1%80%AC%E1%80%94%E1%80%B6%E1%80%9…",
          "lessonTitle": "Hygiene kit",
          "status": "not_sent"
@@ -798,27 +849,30 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    }
    ```
 3. If empty: `POST /api/briefings/generate` `{ date? }`. Idempotent, so it's safe to call on every load.
+   With a real LLM it also translates each picked lesson into the worker's language the first time
+   (a few seconds per missing language, then never again), so show a spinner. If a translation fails,
+   that worker's page shows English; nothing else breaks.
    ```json
    {
      "ok": true,
      "data": [
        {
          "id": "w_ali:2026-12-07",
-         "token": "tqcuts0mEGNtaeX57vdd0EDy",
+         "token": "vkz9VRZ9Ixr9ullXzinfU7c6",
          "workerId": "w_ali",
          "date": "2026-12-07",
          "lessonId": "l_hygiene_kit",
          "reason": "starter",
-         "createdAt": "2026-12-07T09:54:28.896Z"
+         "createdAt": "2026-12-07T10:07:00.915Z"
        },
        {
          "id": "w_ram:2026-12-07",
-         "token": "aB1t-TsqXzb6TfAUbGuzF3iu",
+         "token": "8H6B6zZeUY27FC8jwL05VMPH",
          "workerId": "w_ram",
          "date": "2026-12-07",
          "lessonId": "l_hygiene_kit",
          "reason": "starter",
-         "createdAt": "2026-12-07T09:54:28.896Z"
+         "createdAt": "2026-12-07T10:07:00.916Z"
        },
        "… 1 more"
      ]
@@ -834,15 +888,15 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
        "mock": true,
        "reason": "mock mode: WhatsApp keys not set",
        "waShareLink": "https://wa.me/60100000001?text=%E0%A6%B6%E0%A7%81%E0%A6%AD%20%E0%A6%B8%E0%A6%95%E0%A6%BE%E0%A6%B2%20Ali!%20%E2%98%80%EF%…",
-       "link": "http://localhost:3000/b/tqcuts0mEGNtaeX57vdd0EDy",
+       "link": "http://localhost:3000/b/vkz9VRZ9Ixr9ullXzinfU7c6",
        "briefing": {
          "id": "w_ali:2026-12-07",
-         "token": "tqcuts0mEGNtaeX57vdd0EDy",
+         "token": "vkz9VRZ9Ixr9ullXzinfU7c6",
          "workerId": "w_ali",
          "date": "2026-12-07",
          "lessonId": "l_hygiene_kit",
          "reason": "starter",
-         "createdAt": "2026-12-07T09:54:28.896Z",
+         "createdAt": "2026-12-07T10:07:00.915Z",
          "status": "not_sent"
        }
      }
@@ -854,11 +908,11 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "p_5M3zecgl",
+       "id": "p_2fLRK7dJ",
        "lessonId": "l_lookalike",
        "dateFrom": "2026-12-08",
        "dateTo": "2026-12-09",
-       "createdAt": "2026-12-07T09:54:29.064Z"
+       "createdAt": "2026-12-07T10:07:01.082Z"
      }
    }
    ```
@@ -871,12 +925,12 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "m_G4fkDcj4",
+       "id": "m_9RzSUfyP",
        "workerId": "w_ram",
        "mistakeTypeId": "wrong_dish",
        "note": "Gave 雞絲 instead of 滑雞",
        "source": "app",
-       "loggedAt": "2026-12-07T09:54:29.002Z",
+       "loggedAt": "2026-12-07T10:07:01.021Z",
        "date": "2026-12-07",
        "confirmed": true
      }
@@ -889,12 +943,12 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "m_oqlmGCRf",
+       "id": "m_Vj9gcWw3",
        "workerId": "w_ali",
        "mistakeTypeId": "wrong_customer",
        "note": "Ali bagi cup 12 punya nasi kat meja salah",
        "source": "app",
-       "loggedAt": "2026-12-07T09:54:29.011Z",
+       "loggedAt": "2026-12-07T10:07:01.030Z",
        "date": "2026-12-07",
        "confirmed": false
      }
@@ -905,12 +959,12 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "m_oqlmGCRf",
+       "id": "m_Vj9gcWw3",
        "workerId": "w_ali",
        "mistakeTypeId": "wrong_customer",
        "note": "Ali bagi cup 12 punya nasi kat meja salah",
        "source": "app",
-       "loggedAt": "2026-12-07T09:54:29.011Z",
+       "loggedAt": "2026-12-07T10:07:01.030Z",
        "date": "2026-12-07",
        "confirmed": true
      }
@@ -922,22 +976,22 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
      "ok": true,
      "data": [
        {
-         "id": "m_oqlmGCRf",
+         "id": "m_Vj9gcWw3",
          "workerId": "w_ali",
          "mistakeTypeId": "wrong_customer",
          "note": "Ali bagi cup 12 punya nasi kat meja salah",
          "source": "app",
-         "loggedAt": "2026-12-07T09:54:29.011Z",
+         "loggedAt": "2026-12-07T10:07:01.030Z",
          "date": "2026-12-07",
          "confirmed": true
        },
        {
-         "id": "m_G4fkDcj4",
+         "id": "m_9RzSUfyP",
          "workerId": "w_ram",
          "mistakeTypeId": "wrong_dish",
          "note": "Gave 雞絲 instead of 滑雞",
          "source": "app",
-         "loggedAt": "2026-12-07T09:54:29.002Z",
+         "loggedAt": "2026-12-07T10:07:01.021Z",
          "date": "2026-12-07",
          "confirmed": true
        }
@@ -952,7 +1006,7 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
      "data": {
        "date": "2026-12-07",
        "allGood": false,
-       "at": "2026-12-07T09:54:29.055Z"
+       "at": "2026-12-07T10:07:01.073Z"
      }
    }
    ```
@@ -965,12 +1019,12 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "f_czutJeFB",
+       "id": "f_B02B_NwC",
        "workerId": "w_ram",
        "textSrc": "Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
        "textTranslated": "[ne] Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
        "status": "pending",
-       "createdAt": "2026-12-07T09:54:29.094Z"
+       "createdAt": "2026-12-07T10:07:01.112Z"
      }
    }
    ```
@@ -980,12 +1034,12 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
      "ok": true,
      "data": [
        {
-         "id": "f_czutJeFB",
+         "id": "f_B02B_NwC",
          "workerId": "w_ram",
          "textSrc": "Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
          "textTranslated": "[ne] Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
          "status": "pending",
-         "createdAt": "2026-12-07T09:54:29.094Z",
+         "createdAt": "2026-12-07T10:07:01.112Z",
          "workerName": "Ram"
        }
      ]
@@ -998,12 +1052,12 @@ Order: dashboard summary → today's briefings (generate if empty) → per-worke
    {
      "ok": true,
      "data": {
-       "id": "f_czutJeFB",
+       "id": "f_B02B_NwC",
        "workerId": "w_ram",
        "textSrc": "Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
        "textTranslated": "[ne] Thank you for your hard work, Ram. Tip: take extra care with \"served wrong dish\".",
        "status": "sent",
-       "createdAt": "2026-12-07T09:54:29.094Z",
+       "createdAt": "2026-12-07T10:07:01.112Z",
        "waLink": "https://wa.me/60100000002?text=%5Bne%5D%20Thank%20you%20for%20your%20hard%20work%2C%20Ram.%20Tip%3A%20take%20extra%20car…"
      }
    }
@@ -1019,8 +1073,9 @@ read and listen to steps → Understand / Don't understand.
    - `audioUrl`: a real TTS clip for an `<audio>` element, **or `null`** (always `null` today: there is no TTS key).
    - `speak: { text, lang }`: the same text with a BCP-47 tag (`bn-BD`, `ne-NP`, `ms-MY`, `zh-CN`, `my-MM`,
      `id-ID`, `en-US`). Where a translation is missing, the text is English and `lang` is `en-US`.
-     The example below shows exactly that: Ali reads Bengali, but the seeded starter lessons only carry
-     English and Malay translations, so he gets English text spoken with an English voice.
+     The example below shows exactly that. Ali reads Bengali, the seeded starter lessons only carry
+     English and Malay, and this capture ran in mock mode, so he gets English text with an English voice.
+     With a real LLM, `briefings/generate` translates the lesson into Bengali before he opens it.
    ```json
    {
      "ok": true,
@@ -1076,13 +1131,13 @@ read and listen to steps → Understand / Don't understand.
      "ok": true,
      "data": {
        "id": "w_ali:2026-12-07",
-       "token": "tqcuts0mEGNtaeX57vdd0EDy",
+       "token": "vkz9VRZ9Ixr9ullXzinfU7c6",
        "workerId": "w_ali",
        "date": "2026-12-07",
        "lessonId": "l_hygiene_kit",
        "reason": "starter",
-       "createdAt": "2026-12-07T09:54:28.896Z",
-       "startedAt": "2026-12-07T09:54:28.969Z"
+       "createdAt": "2026-12-07T10:07:00.915Z",
+       "startedAt": "2026-12-07T10:07:00.988Z"
      }
    }
    ```
@@ -1093,13 +1148,13 @@ read and listen to steps → Understand / Don't understand.
      "ok": true,
      "data": {
        "id": "w_ali:2026-12-07",
-       "token": "tqcuts0mEGNtaeX57vdd0EDy",
+       "token": "vkz9VRZ9Ixr9ullXzinfU7c6",
        "workerId": "w_ali",
        "date": "2026-12-07",
        "lessonId": "l_hygiene_kit",
        "reason": "starter",
-       "createdAt": "2026-12-07T09:54:28.896Z",
-       "startedAt": "2026-12-07T09:54:28.969Z",
+       "createdAt": "2026-12-07T10:07:00.915Z",
+       "startedAt": "2026-12-07T10:07:00.988Z",
        "hygiene": {
          "mask": true,
          "gloves": true

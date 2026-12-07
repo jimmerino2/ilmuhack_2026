@@ -1,11 +1,13 @@
 import { nanoid } from "nanoid";
-import { notFound, validation } from "./api";
+import { ApiError, notFound, validation } from "./api";
 import { nowIso } from "./dates";
 import * as store from "./store";
 import { getStallFile } from "./stall";
 import { mistakeTypes, starterLessons } from "./static";
 import { buildLesson } from "@/lib/ai/buildLesson";
 import { translateSteps } from "@/lib/ai/translateSteps";
+import { isMock } from "@/lib/ai/provider";
+import { SOURCE_LANG } from "./speech";
 import { buildStarterLessons } from "@/lib/ai/buildStarterLessons";
 import { reviseLesson, type OwnerAnswer } from "@/lib/ai/reviseLesson";
 import { answeredOnly, mergeAnsweredLesson } from "./lessonAnswers";
@@ -122,28 +124,98 @@ export async function patchLesson(
   return saved;
 }
 
-async function workerLanguages(): Promise<Lang[]> {
+export async function activeWorkerLanguages(): Promise<Lang[]> {
   const workers = await store.find("workers", (w) => w.active);
-  return [...new Set<Lang>(["en", ...workers.map((w) => w.language)])];
+  return [...new Set(workers.map((w) => w.language))];
 }
 
-// Translates the title and every step into each active worker's language (+ English).
-async function translateLesson(lesson: Lesson): Promise<Lesson> {
-  const profile = await getStallFile();
-  const langs = await workerLanguages();
-  const texts = [lesson.title, ...lesson.steps.map((s) => s.text)];
-  const results = await Promise.all(
-    langs.map(async (lang) => [lang, await translateSteps(texts, lang, profile)] as const),
+// Mock translations look like "[bn] Wear your mask." Treat them as missing, so lessons
+// translated before an LLM key existed get a real translation as soon as one is set.
+const isMockTranslation = (t: string | undefined, lang: Lang) => !!t && t.startsWith(`[${lang}] `);
+const has = (t: string | undefined, lang: Lang) => !!t && !isMockTranslation(t, lang);
+
+// True when the title or any step lacks a (real) translation in `lang`. English is the source.
+export function needsTranslation(lesson: Lesson, lang: Lang): boolean {
+  if (lang === SOURCE_LANG) return false;
+  return !has(lesson.titleTranslations[lang], lang) || lesson.steps.some((s) => !has(s.translations[lang], lang));
+}
+
+// Translates title + steps into one language and saves it in one atomic update. Each step's
+// translation is guarded by its text ($if), and the whole patch by the title, so a translation is
+// never written onto text the owner changed meanwhile. Concurrent translations into other
+// languages don't overwrite each other (deep merge). Returns the saved lesson.
+async function translateInto(lesson: Lesson, lang: Lang): Promise<Lesson> {
+  const out = await translateSteps([lesson.title, ...lesson.steps.map((s) => s.text)], lang, await getStallFile());
+  const saved = await store.update(
+    "lessons",
+    lesson.id,
+    {
+      $if: { title: lesson.title },
+      titleTranslations: { [lang]: out[0] },
+      steps: lesson.steps.map((s, i) => ({ $if: { text: s.text }, translations: { [lang]: out[i + 1] } })),
+    } as unknown as Partial<Lesson>,
+    { mergeKeys: ["titleTranslations", "steps"] },
   );
-  const titleTranslations = { ...lesson.titleTranslations };
-  const steps = lesson.steps.map((s) => ({ ...s, translations: { ...s.translations } }));
-  for (const [lang, out] of results) {
-    titleTranslations[lang] = out[0];
-    steps.forEach((s, i) => {
-      s.translations[lang] = out[i + 1];
-    });
-  }
-  return (await store.update("lessons", lesson.id, { titleTranslations, steps }))!;
+  if (!saved) throw notFound("Lesson");
+  // The $if guard skipped the save because the owner changed the title meanwhile.
+  if (saved.title !== lesson.title) throw new Error("lesson changed during translation; not saved");
+  return saved;
+}
+
+export interface TranslateResult {
+  lesson: Lesson;
+  translated: Lang[];
+  skipped: Lang[]; // already translated (or English, the source)
+  failed: { lang: Lang; error: string }[];
+}
+
+// Translates into each language in parallel. With force, re-translates languages that already
+// have one; otherwise only the missing ones. Failures are collected, not thrown.
+export async function translateLessonTo(id: string, langs: Lang[], opts: { force?: boolean } = {}): Promise<TranslateResult> {
+  const lesson = await requireLesson(id);
+  const todo = langs.filter((l) => l !== SOURCE_LANG && (opts.force || needsTranslation(lesson, l)));
+  const skipped = langs.filter((l) => !todo.includes(l));
+  const results = await Promise.allSettled(todo.map((l) => translateInto(lesson, l)));
+  const failed: TranslateResult["failed"] = [];
+  results.forEach((r, i) => {
+    if (r.status === "rejected") {
+      failed.push({ lang: todo[i], error: r.reason instanceof Error ? r.reason.message : String(r.reason) });
+      console.error(`[translate] ${id} -> ${todo[i]} failed:`, r.reason);
+    }
+  });
+  return {
+    lesson: todo.length ? await requireLesson(id) : lesson,
+    translated: todo.filter((_, i) => results[i].status === "fulfilled"),
+    skipped,
+    failed,
+  };
+}
+
+// Publish and edits of published lessons: (re)translate into every active worker language.
+// A failure here still fails the request, because the owner is waiting and can retry.
+async function translateLesson(lesson: Lesson): Promise<Lesson> {
+  const r = await translateLessonTo(lesson.id, await activeWorkerLanguages(), { force: true });
+  if (r.failed.length) throw new ApiError("AI_ERROR", `Translation failed for ${r.failed.map((f) => f.lang).join(", ")}. Try again.`, 502);
+  return r.lesson;
+}
+
+// briefings/generate: translate only what's missing, and only with a real LLM. In mock mode
+// nothing is written, so fake "[bn] …" text never lands on a lesson. Never throws: on failure the
+// worker sees the English source for that briefing.
+export async function ensureTranslations(pairs: { lessonId: string; lang: Lang }[]): Promise<void> {
+  if (isMock()) return;
+  const byLesson = new Map<string, Set<Lang>>();
+  for (const p of pairs) if (p.lang !== SOURCE_LANG) byLesson.set(p.lessonId, (byLesson.get(p.lessonId) ?? new Set()).add(p.lang));
+  await Promise.all(
+    [...byLesson].map(async ([lessonId, langs]) => {
+      try {
+        const r = await translateLessonTo(lessonId, [...langs]);
+        for (const f of r.failed) console.warn(`[generate] ${lessonId}: no ${f.lang} translation (${f.error}); briefing falls back to English`);
+      } catch (e) {
+        console.warn(`[generate] ${lessonId}: translation skipped (${e instanceof Error ? e.message : e}); English fallback`);
+      }
+    }),
+  );
 }
 
 export async function publishLesson(id: string): Promise<Lesson> {

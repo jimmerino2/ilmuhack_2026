@@ -61,6 +61,8 @@ check "POST /api/lessons/generate" POST /api/lessons/generate '{"text":"[smoke] 
 LID=$(field id)
 check "PATCH /api/lessons/:id" PATCH "/api/lessons/$LID" '{"title":"[smoke] Smoke lesson"}'
 check "POST /api/lessons/:id/publish" POST "/api/lessons/$LID/publish"
+check "POST /api/lessons/:id/translate" POST "/api/lessons/$LID/translate" '{"langs":["en","id"],"force":true}'
+expect "translate reports English as skipped" '"skipped":["en"]'
 check "POST /api/lessons/:id/answer" POST "/api/lessons/$LID/answer" '{"answers":[{"question":"Who puts the clip on the plate?","answer":"The owner puts the clip on the plate."}]}'
 expect "answered lesson is a draft again" '"status":"draft"'
 expect "answer kept in the source text" 'Owner answers:'

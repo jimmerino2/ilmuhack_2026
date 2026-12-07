@@ -61,8 +61,12 @@ export type NewItem<C extends CollectionName> = C extends "closing-checks"
   : Omit<Item<C>, "id"> & { id?: string };
 
 export interface UpdateOptions {
-  // Top-level keys whose value is an object to merge one level deep instead of
-  // replacing (e.g. briefing.hygiene), so concurrent ticks of different items all stick.
+  // Top-level keys to DEEP-merge instead of replace: objects key by key, arrays element by index
+  // (e.g. briefing.hygiene, lesson.titleTranslations, lesson.steps[].translations), so concurrent
+  // updates of different parts all stick.
+  // Guards: an object in the patch may carry "$if": { field: value }. If the current object's
+  // field differs, that object's changes are skipped. A top-level "$if" skips the whole update.
+  // Lazy translation uses this so a translation is never saved onto a step whose text just changed.
   mergeKeys?: string[];
 }
 
@@ -137,11 +141,39 @@ function compareRecords(c: CollectionName, a: Rec, b: Rec): number {
   return 0;
 }
 
+const GUARD = "$if";
+const guardFails = (current: unknown, patch: Rec): boolean => {
+  const g = patch[GUARD];
+  if (!isPlainObject(g)) return false;
+  const cur = obj(current);
+  return Object.entries(g).some(([f, v]) => cur[f] !== v);
+};
+
+// Deep merge for mergeKeys: objects key by key, arrays by index, everything else replaced.
+export function deepMerge(current: unknown, patch: unknown): unknown {
+  if (Array.isArray(patch)) {
+    const base = Array.isArray(current) ? [...current] : [];
+    patch.forEach((p, i) => {
+      base[i] = deepMerge(base[i], p);
+    });
+    return base;
+  }
+  if (isPlainObject(patch)) {
+    if (guardFails(current, patch)) return current;
+    const next: Rec = { ...obj(current) };
+    for (const [k, v] of Object.entries(patch)) if (k !== GUARD) next[k] = deepMerge(next[k], v);
+    return next;
+  }
+  return patch;
+}
+
 // Shared by the file driver and mirrored by the Lua script, so both drivers merge identically.
 export function mergeRecord(current: Rec, patch: Rec, keyField: string, key: string, mergeKeys: string[] = []): Rec {
+  if (guardFails(current, patch)) return current; // top-level guard: skip the whole update
   const next: Rec = { ...current };
   for (const [k, v] of Object.entries(patch)) {
-    next[k] = mergeKeys.includes(k) && isPlainObject(v) ? { ...obj(current[k]), ...v } : v;
+    if (k === GUARD) continue;
+    next[k] = mergeKeys.includes(k) ? deepMerge(current[k], v) : v;
   }
   next[keyField] = key; // a patch can't change the key
   return next;
@@ -262,22 +294,37 @@ export const redisKey = (c: CollectionName, env: Env = process.env) => `${storeP
 let redis: Redis | undefined;
 const getRedis = (): Redis => (redis ??= new Redis({ ...redisConfig(), automaticDeserialization: false }));
 
-// Atomic shallow merge: HGET, decode, merge top-level keys (one level deeper for mergeKeys),
+// Atomic merge: HGET, decode, merge top-level keys (deep for mergeKeys, with "$if" guards),
 // force the key field, HSET, return the new JSON. Returns nil (-> null) if the record is missing.
 // Mirrors mergeRecord(). cjson may swap empty [] and {}; normalizeRecord() fixes that on read.
 // KEYS[1] hash · ARGV[1] field · ARGV[2] patch JSON · ARGV[3] key field name · ARGV[4] mergeKeys JSON
+// Lua tables hold both JSON arrays (keys 1..n) and objects, so one recursive merge covers
+// "arrays by index" and "objects by key" exactly like deepMerge().
 const UPDATE_LUA = `
 local raw = redis.call('HGET', KEYS[1], ARGV[1])
 if not raw then return nil end
 local rec = cjson.decode(raw)
 local patch = cjson.decode(ARGV[2])
+local function guard_fails(cur, p)
+  local g = p['$if']
+  if type(g) ~= 'table' then return false end
+  if type(cur) ~= 'table' then return true end
+  for f, v in pairs(g) do if cur[f] ~= v then return true end end
+  return false
+end
+local function merge(cur, p)
+  if type(p) ~= 'table' then return p end
+  if guard_fails(cur, p) then return cur end
+  if type(cur) ~= 'table' then cur = {} end
+  for k, v in pairs(p) do if k ~= '$if' then cur[k] = merge(cur[k], v) end end
+  return cur
+end
+if guard_fails(rec, patch) then return raw end
 local deep = {}
 for _, k in ipairs(cjson.decode(ARGV[4])) do deep[k] = true end
 for k, v in pairs(patch) do
-  if deep[k] and type(v) == 'table' and type(rec[k]) == 'table' then
-    for k2, v2 in pairs(v) do rec[k][k2] = v2 end
-  else
-    rec[k] = v
+  if k ~= '$if' then
+    if deep[k] then rec[k] = merge(rec[k], v) else rec[k] = v end
   end
 end
 rec[ARGV[3]] = ARGV[1]
