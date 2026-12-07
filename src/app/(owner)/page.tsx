@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { addDays, daysBetween, today } from "@/lib/dates";
 import { CategoryTile, CATEGORY_STYLE, CheckIcon, ChevronDown, ClockIcon, NextDayIcon, PrevDayIcon } from "@/components/icons";
 import { useAction, useLoad, useOwner } from "@/components/owner/OwnerProvider";
@@ -17,8 +17,6 @@ import {
   Loading,
   Pill,
   relDay,
-  StreakLine,
-  REASON_LABEL,
   type BriefingRow,
   type Lesson,
   type WorkerWithStatus,
@@ -59,27 +57,16 @@ export default function TodayPage() {
 
       <ErrorBox error={error} />
 
-      <span className="mm-label">Workers · {relDay(date, now)}</span>
-      {workers.loading ? (
+      {dashboard.data && <MistakesThisWeek dashboard={dashboard.data} />}
+
+      <span className="mm-label">Briefings</span>
+      {recent.loading || workers.loading ? (
         <Loading />
       ) : active.length === 0 ? (
         <div className="mm-card mm-row">
           <span className="mm-sub" style={{ flex: 1 }}>No workers yet.</span>
           <Link href="/workers" style={{ fontWeight: 800 }}>Add one</Link>
         </div>
-      ) : (
-        <div className="mm-card">
-          {active.map((w) => (
-            <WorkerDayRow key={w.id} worker={w} briefing={dayBriefings.data?.find((b) => b.workerId === w.id)} sendable={date === now} />
-          ))}
-        </div>
-      )}
-
-      {dashboard.data && <MistakesThisWeek dashboard={dashboard.data} />}
-
-      <span className="mm-label">Briefings</span>
-      {recent.loading ? (
-        <Loading />
       ) : (
         <div className="mm-card mm-divided">
           {active.map((w) => (
@@ -110,62 +97,44 @@ function greeting(): string {
   return h < 12 ? "Good morning, Boss" : h < 18 ? "Good afternoon, Boss" : "Good evening, Boss";
 }
 
-// One worker on the chosen day: status, which lesson and why, and a way to send it.
-function WorkerDayRow({ worker, briefing, sendable }: { worker: WorkerWithStatus; briefing?: BriefingRow; sendable: boolean }) {
+// Today's send control for one worker, shown in the briefing row. Mock mode links to wa.me instead.
+function SendAction({ worker, briefing }: { worker: WorkerWithStatus; briefing?: BriefingRow }) {
   const { api, mock } = useOwner();
   const { busy, error, run } = useAction();
   const [outcome, setOutcome] = useState<{ sent: boolean; reason?: string; waShareLink: string }>();
-  const badge = briefing && briefingBadge(briefing);
-
-  const send = () =>
+  if (!worker.optedIn) return <Pill tone="neutral">Not joined</Pill>;
+  if (!briefing) return null;
+  // Links and buttons sit inside <summary>: stop the click from also folding the row open.
+  const stop = (e: MouseEvent) => e.stopPropagation();
+  if (outcome && !outcome.sent) {
+    return (
+      <a className="mm-link-btn wa" href={outcome.waShareLink} target="_blank" rel="noopener" title={`Not sent: ${outcome.reason}`} onClick={stop}>
+        Send by hand
+      </a>
+    );
+  }
+  if (briefing.status !== "not_sent" || outcome?.sent) return null;
+  if (mock.whatsapp && briefing.waShareLink) {
+    return (
+      <a className="mm-link-btn wa" href={briefing.waShareLink} target="_blank" rel="noopener" onClick={stop}>
+        Send on WhatsApp
+      </a>
+    );
+  }
+  const send = (e: MouseEvent) => {
+    e.preventDefault();
     run("send", async () => {
       const r = await api<{ sent: boolean; reason?: string; waShareLink: string }>(
-        `/api/briefings/${encodeURIComponent(briefing!.id)}/send`,
+        `/api/briefings/${encodeURIComponent(briefing.id)}/send`,
         { method: "POST" },
       );
       setOutcome(r);
     });
-
-  // Mock mode: WhatsApp can't send, so the button is the wa.me link itself (a real tap, never popup-blocked).
-  const canSend = sendable && briefing && briefing.status === "not_sent" && worker.optedIn;
+  };
   return (
-    <div className="mm-row" style={{ flexWrap: "wrap" }}>
-      <Avatar name={worker.name} state={avatarState(briefing?.status)} />
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
-        <span style={{ fontSize: 16, fontWeight: 800 }}>{worker.name}</span>
-        {briefing ? (
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>
-            {briefing.lessonTitle} · {REASON_LABEL[briefing.reason]}
-          </span>
-        ) : (
-          <StreakLine streak={worker.streak} />
-        )}
-      </div>
-      {!worker.optedIn ? (
-        <Pill tone="neutral">Not joined</Pill>
-      ) : canSend && !outcome ? (
-        mock.whatsapp && briefing.waShareLink ? (
-          <a className="mm-link-btn wa" href={briefing.waShareLink} target="_blank" rel="noopener">
-            Send on WhatsApp
-          </a>
-        ) : (
-          <button type="button" className="mm-link-btn wa" disabled={!!busy} onClick={send}>
-            {busy ? "Sending…" : "Send"}
-          </button>
-        )
-      ) : (
-        badge && <Pill tone={badge.tone}>{outcome?.sent ? "Sent" : badge.label}</Pill>
-      )}
-      {outcome && !outcome.sent && (
-        <span style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: 8, paddingLeft: 56, fontSize: 13, color: "var(--muted)" }}>
-          Not sent: {outcome.reason}.
-          <a className="mm-link-btn wa" href={outcome.waShareLink} target="_blank" rel="noopener">
-            Send by hand
-          </a>
-        </span>
-      )}
-      {error && <span style={{ flexBasis: "100%" }} className="mm-error">{error}</span>}
-    </div>
+    <button type="button" className="mm-link-btn wa" disabled={!!busy} onClick={send} title={error}>
+      {busy ? "Sending…" : error ? "Retry send" : "Send"}
+    </button>
   );
 }
 
@@ -195,7 +164,7 @@ function ClosingReminder({ date }: { date: string }) {
     <div className="mm-reminder" role="status">
       <ClockIcon size={18} />
       <span style={{ flex: 1 }}>
-        <b>Closing check:</b> any mistakes today? Log them with the red flag first.
+        <b>Any mistakes today?</b>
       </span>
       <span className="mm-reminder-actions">
         <button type="button" className="mm-reminder-btn primary" disabled={!!busy} onClick={() => close(true)}>
@@ -650,27 +619,22 @@ function WorkerHistory({
 }) {
   const todays = rows.find((b) => b.date === now);
   const todayText = todays ? briefingBadge(todays).label.toLowerCase() : "none";
-  const waiting = avatarState(todays?.status) === "waiting";
   return (
-    <details>
+    <details open>
       <summary style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", minHeight: 44, cursor: "pointer", listStyle: "none" }}>
-        <span
-          aria-hidden="true"
-          style={{ width: 32, height: 32, borderRadius: 16, background: waiting ? "var(--warn)" : "var(--avatar)", color: waiting ? "var(--warn-ink)" : "var(--soy)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800 }}
-        >
-          {worker.name.slice(0, 1).toUpperCase()}
-        </span>
+        <Avatar name={worker.name} size={36} state={avatarState(todays?.status)} />
         <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 1 }}>
           <span style={{ fontSize: 15, fontWeight: 800 }}>{worker.name}</span>
           <span style={{ fontSize: 13, color: "var(--muted)" }}>
             {rows.length} briefing{rows.length === 1 ? "" : "s"} · Today: {todayText}
           </span>
         </span>
+        <SendAction worker={worker} briefing={todays} />
         <span className="chev" style={{ display: "flex" }}>
           <ChevronDown size={18} color="#6B5345" strokeWidth={2.6} />
         </span>
       </summary>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "0 14px 10px 58px" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "0 14px 10px 62px" }}>
         {rows.length === 0 && <span className="mm-sub">No briefings this week.</span>}
         {rows.map((b) => {
           const lesson = lessons.find((l) => l.id === b.lessonId);
