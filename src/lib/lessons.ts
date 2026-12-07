@@ -271,10 +271,15 @@ export async function generateStarterDrafts(count = 6): Promise<Lesson[]> {
 }
 
 // POST /api/lessons/:id/answer: regenerate with the owner's answers; the result is a draft again.
-export async function answerLesson(id: string, answers: OwnerAnswer[]): Promise<Lesson> {
+// `reply` is one spoken or typed message that answers any of the questions or asks for changes.
+export async function answerLesson(id: string, input: { answers: OwnerAnswer[] } | { reply: string }): Promise<Lesson> {
   const lesson = await requireLesson(id);
-  const answered = answeredOnly(answers);
+  const free = "reply" in input;
+  // The label stays generic: it is saved in sourceText, and numbers quoted from old questions
+  // would then count as facts the owner gave.
+  const answered = answeredOnly(free ? [{ question: "Owner's reply", answer: input.reply }] : input.answers);
   if (answered.length === 0) throw validation("Give at least one non-empty answer");
   const draft = await reviseLesson(lesson, answered, await getStallFile());
-  return (await store.update("lessons", id, mergeAnsweredLesson(lesson, answered, draft, nowIso())))!;
+  const patch = mergeAnsweredLesson(lesson, answered, draft, nowIso(), { openFromDraft: free });
+  return (await store.update("lessons", id, patch))!;
 }

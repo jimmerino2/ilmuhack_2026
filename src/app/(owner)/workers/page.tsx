@@ -5,7 +5,7 @@ import { useAnimatedClose } from "@/components/useAnimatedClose";
 import { addDays, today } from "@/lib/dates";
 import { Cat } from "@/components/Cat";
 import { Flag } from "@/components/Flag";
-import { CloseIcon, PencilIcon } from "@/components/icons";
+import { CloseIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import { useAction, useLoad, useOwner } from "@/components/owner/OwnerProvider";
 import { usePageAction } from "@/components/owner/OwnerShell";
 import {
@@ -387,8 +387,8 @@ function WorkerSheet({ stall, worker, onClose: done }: { stall: StallData; worke
             {busy ? "Saving…" : worker ? "Save" : "Add worker"}
           </button>
           {worker && (
-            <button type="button" className="mm-link-btn danger" disabled={busy} onClick={remove}>
-              Remove
+            <button type="button" className="mm-link-btn danger" aria-label={`Remove ${worker.name}`} title="Remove" disabled={busy} onClick={remove}>
+              <TrashIcon size={22} />
             </button>
           )}
         </div>

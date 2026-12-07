@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { StallFile } from "@/types";
 import { stallFile } from "../static";
 import { chatJson, isMock } from "./provider";
-import { systemPrompt } from "./prompts";
+import { profileText, systemPrompt } from "./prompts";
 
 // Second opinion on grounding: one cheap LLM call that only LISTS claims in the steps that the
 // Stall Profile and the owner's instruction don't support ("a tray"). The numeric/Chinese
@@ -65,6 +65,15 @@ export async function findUnsupportedClaims(
   }
 }
 
+const words = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+
+// The checker sometimes flags wording the owner or the settings already gave (seen live: the dish
+// name from the instruction). Asking the owner to confirm their own words is noise.
+export const notAlreadyGiven = (claims: UnsupportedClaim[], instruction: string, profile: StallFile) => {
+  const given = words(`${instruction}\n${profileText(profile)}`);
+  return claims.filter((c) => !given.includes(words(c.claim)));
+};
+
 export const claimQuestion = (c: UnsupportedClaim) => `Step ${c.stepNo} mentions ${c.claim}. Is that right?`;
 
 // Adds one owner question per unsupported claim. Steps, title and everything else are returned untouched.
@@ -73,7 +82,7 @@ export async function withSelfCheck<D extends { title: string; steps: { text: st
   instruction: string,
   profile: StallFile = stallFile,
 ): Promise<D> {
-  const claims = await findUnsupportedClaims(draft, instruction, profile);
+  const claims = notAlreadyGiven(await findUnsupportedClaims(draft, instruction, profile), instruction, profile);
   if (!claims.length) return draft;
   const qs = claims.map(claimQuestion).filter((q) => !draft.questionsForOwner.includes(q));
   return { ...draft, questionsForOwner: [...draft.questionsForOwner, ...qs] };

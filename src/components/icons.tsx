@@ -95,6 +95,13 @@ export const PencilIcon = (p: IconProps) => (
     <path d="M14.5 6.5l3 3" />
   </Stroke>
 );
+export const TrashIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M4 7h16M9 7V4h6v3" />
+    <path d="M6 7l1 13h10l1-13" />
+    <path d="M10 11v5M14 11v5" />
+  </Stroke>
+);
 export const PlusIcon = (p: IconProps) => (
   <Stroke {...p}>
     <path d="M12 5v14M5 12h14" />
@@ -204,7 +211,7 @@ type IconComp = (p: IconProps) => ReactNode;
 
 export const CATEGORY_STYLE: Record<LessonCategory, { color: string; Icon: IconComp; label: string }> = {
   hygiene: { color: "#2E6B45", Icon: HandIcon, label: "Hygiene" },
-  prep: { color: "#19706F", Icon: KnifeIcon, label: "Food prep" },
+  prep: { color: "#1D5BB8", Icon: KnifeIcon, label: "Food prep" },
   cleaning: { color: "#6B4391", Icon: BottleIcon, label: "Cleaning" },
   pricing: { color: "#B88400", Icon: TagIcon, label: "Pricing" }, // mustard: ≥3:1 with the white icon
   serving: { color: "#B0352A", Icon: ServeIcon, label: "Serving" },

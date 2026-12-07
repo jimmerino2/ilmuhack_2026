@@ -167,7 +167,7 @@ interface FeedbackDraft {
 | P0 | POST | `/api/lessons/:id/publish` | – | translates into every active worker language → `status: "published"` |
 | P1 | DELETE | `/api/lessons/:id` | – | `{ deleted: true }` |
 | P1 | POST | `/api/lessons/:id/translate` | `{ langs?: Lang[], force?: boolean }` | `{ lesson, translated: Lang[], skipped: Lang[], failed: [{ lang, error }] }`. Translates title + steps into each language in parallel; default `langs` = every active worker's language. Without `force`, only languages that are missing (or hold mock `[xx] …` text) are translated. English (the source) is always skipped. All requested languages failed → `502 AI_ERROR`; partial failure → 200 with `failed` |
-| P1 | POST | `/api/lessons/:id/answer` | `{ answers: [{ question, answer }] }` (1–20) | `Lesson`: regenerated with the answers. Answered questions are removed (matched case- and space-insensitively), open and new ones stay. Answers are appended to `sourceText`. Translations are kept only for unchanged steps. **Always back to `status: "draft"`**, even if it was published. Blank answers don't count; all blank → 400 |
+| P1 | POST | `/api/lessons/:id/answer` | `{ answers: [{ question, answer }] }` (1–20) **or** `{ reply }`: one free-form message that answers any open questions or asks for step changes; it closes every earlier question and asks no new ones (only a number or Chinese term nobody gave is still flagged) | `Lesson`: regenerated with the answers. Answered questions are removed (matched case- and space-insensitively), open and new ones stay. Answers are appended to `sourceText`. Translations are kept only for unchanged steps. **Always back to `status: "draft"`**, even if it was published. Blank answers don't count; all blank → 400 |
 
 `generate` pipeline: (audio → speech-to-text) → LLM with the **full Stall Profile** + the grounding rules → `{ title, category, steps[{text, icon}], questionsForOwner[] }`.
 
@@ -215,7 +215,7 @@ Worker view response (`GET /api/b/:token`), already in the worker's language.
 
 **Scheduler** (`lib/scheduler.ts`, a pure function that's easy to test). For each active, opted-in worker, pick **one** lesson, checking the rules in this order:
 1. Pin covering today → that lesson. With several pins on one day, a worker whose rule 2–5 lesson is one of them gets that one; otherwise the pinned lesson they saw longest ago (never seen first; ties go to the one fewer workers got that day, then the newest pin). This is how the owner sends different lessons to different workers on one day.
-2. A confirmed mistake yesterday (or since their last briefing) → that mistake type's `lessonId`
+2. A confirmed mistake yesterday (or since their last briefing) → the newest published non-starter lesson whose `category` matches that mistake type's `category` (serving covers `wrong_customer` and `wrong_dish`, pricing covers `wrong_price`), else that type's built-in `lessonId`. A lesson's own `mistakeTypeId` is a label only
 3. Their last briefing marked `understood: false` → the same lesson again
 4. Worker started less than 7 days ago → the next starter lesson they haven't done yet (`starterOrder`)
 5. Otherwise → the published lesson this worker saw longest ago (or has never seen)
@@ -227,6 +227,7 @@ Save which rule fired in `reason`, so the owner's page can show "why this lesson
 |---|---|---|---|---|
 | P0 | GET | `/api/mistakes` | `?from=&to=&workerId=` | `Mistake[]` |
 | P0 | POST | `/api/mistakes` | `{ workerId, mistakeTypeId, note? }` | `Mistake` (`confirmed: true`, `source: "app"`) |
+| P1 | POST | `/api/transcribe` | multipart `audio` (owner) | `{ text, mock }`. Words only, so the owner can correct them before generating. `mock: true` means no speech key: `text` is a sample sentence |
 | P1 | POST | `/api/mistakes/parse` | `{ text }` or multipart `audio` | draft `Mistake` (`confirmed: false`) |
 | P1 | POST | `/api/mistakes/:id/confirm` | – | `Mistake` |
 | P0 | DELETE | `/api/mistakes/:id` | – | `{ deleted: true }` |
@@ -291,7 +292,7 @@ Audio messages on WhatsApp use `{ type: "audio", audio: { link: "<public /api/au
 - `POST /api/feedback/:id/approve` sends on WhatsApp only when live credentials are set, the worker is opted in, it is inside the briefing window and the worker's 24-hour window is open. Otherwise it returns `waLink` (a `wa.me` link) and sets `status: "sent"`.
 - The owner's "Any mistakes today?" buttons are free-form, so they only deliver within 24 hours of the owner's last message to the bot.
 
-**Timeouts:** the routes that call AI, TTS or WhatsApp export `maxDuration = 60` (seconds): `lessons/generate`, `lessons/:id/publish`, `audio`, `mistakes/parse`, `onboarding/*`, `feedback/draft`, `whatsapp/webhook` and both crons.
+**Timeouts:** the routes that call AI, TTS or WhatsApp export `maxDuration = 60` (seconds): `lessons/generate`, `lessons/:id/publish`, `audio`, `transcribe`, `mistakes/parse`, `onboarding/*`, `feedback/draft`, `whatsapp/webhook` and both crons.
 
 **Region:** `vercel.json` pins functions to `sin1` (Singapore), the closest Vercel region to Puchong. Create the Upstash database in a Singapore region too, so each store call stays short.
 
@@ -335,7 +336,7 @@ One provider wrapper with an OpenAI-style interface (`LLM_BASE_URL`, `LLM_API_KE
 | `parseMistake(text, workers, mistakeTypes)` | owner note | `{ workerId, mistakeTypeId, note }` |
 | `readMenu(imageBase64)` | menu photo | menu items (P2) |
 | `draftFeedback(worker, mistakes, streak)` | log data | `{ textSrc }` (P2) |
-| `transcribe(audio)` | owner voice note | text (Whisper / ILMU STT) |
+| `transcribe(audio)` | owner voice note | text (ElevenLabs Scribe, else Whisper-compatible) |
 | `tts(text, lang)` | step text | MP3 buffer |
 
 System rules included in every generation prompt:
@@ -367,7 +368,8 @@ LLM_API_KEY=            # empty = mock AI
 LLM_MODEL=              # default gpt-4o-mini
 LLM_VISION_MODEL=       # for readMenu (menu photo); default LLM_MODEL
 LLM_JSON_MODE=          # false if the server rejects response_format (auto-detected too)
-STT_API_KEY=            # empty = mock transcription
+ELEVENLABS_API_KEY=     # speech-to-text (ElevenLabs Scribe); used before STT_API_KEY
+STT_API_KEY=            # OpenAI-compatible alternative; both empty = mock transcription
 STT_BASE_URL=           # default OpenAI
 STT_MODEL=              # default whisper-1
 TTS_PROVIDER=auto       # auto | openai | google (auto: first provider with a key that speaks the language)

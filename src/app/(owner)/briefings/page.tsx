@@ -5,11 +5,12 @@ import { useAnimatedClose } from "@/components/useAnimatedClose";
 import { TabPanel, Tabs } from "@/components/Tabs";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CategoryTile, CATEGORY_STYLE, ChevronRight, CloseIcon } from "@/components/icons";
+import { CategoryTile, CATEGORY_STYLE, ChevronDown, ChevronRight, CloseIcon } from "@/components/icons";
 import { Cat } from "@/components/Cat";
+import { MicButton } from "@/components/owner/MicButton";
 import { useLoad, useOwner } from "@/components/owner/OwnerProvider";
 import { usePageAction } from "@/components/owner/OwnerShell";
-import { ErrorBox, Header, Loading, Pill, type Lesson, type StallData } from "@/components/owner/ui";
+import { ErrorBox, Header, Loading, Pill, type Lesson } from "@/components/owner/ui";
 import type { LessonCategory } from "@/types";
 
 export default function BriefingsPage() {
@@ -17,6 +18,14 @@ export default function BriefingsPage() {
   const [filter, setFilter] = useState<"" | "draft" | "published">("");
   const lessons = useLoad(() => api<Lesson[]>(`/api/lessons${filter ? `?status=${filter}` : ""}`), [filter]);
   const [creating, setCreating] = useState(false);
+  // Kept here, so a group stays open when the All / Drafts / Published tab changes.
+  const [expanded, setExpanded] = useState<ReadonlySet<LessonCategory>>(new Set());
+  const toggle = (c: LessonCategory) =>
+    setExpanded((old) => {
+      const next = new Set(old);
+      if (!next.delete(c)) next.add(c);
+      return next;
+    });
   usePageAction("New template", () => setCreating(true));
 
   return (
@@ -39,24 +48,7 @@ export default function BriefingsPage() {
         {lessons.loading ? (
           <Loading />
         ) : (
-          <div className="mm-card mm-divided" style={{ borderRadius: 18 }}>
-            {(lessons.data ?? []).map((l) => (
-              <Link
-                key={l.id}
-                href={`/briefings/${l.id}`}
-                style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 12px", minHeight: 44, textDecoration: "none", color: "var(--soy)" }}
-              >
-                <CategoryTile category={l.category} />
-                <span style={{ flex: 1, fontSize: 15, fontWeight: 700 }}>{l.title}</span>
-                {l.status === "draft" && <Pill tone="draft">Draft</Pill>}
-                {l.questionsForOwner.length > 0 && <Pill tone="warn">{l.questionsForOwner.length} ?</Pill>}
-                <ChevronRight size={16} color="#8C7768" strokeWidth={2.4} />
-              </Link>
-            ))}
-            {lessons.data?.length === 0 && (
-              <div className="mm-row mm-sub">{filter ? "Nothing here." : "No templates yet. Tap + to explain a rule."}</div>
-            )}
-          </div>
+          <TemplateGroups lessons={lessons.data ?? []} expanded={expanded} onToggle={toggle} empty={filter ? "Nothing here." : "No templates yet. Tap + to explain a rule."} />
         )}
         </TabPanel>
       </div>
@@ -65,7 +57,66 @@ export default function BriefingsPage() {
   );
 }
 
-const CATEGORIES = Object.keys(CATEGORY_STYLE) as LessonCategory[];
+function TemplateGroups({
+  lessons,
+  expanded,
+  onToggle,
+  empty,
+}: {
+  lessons: Lesson[];
+  expanded: ReadonlySet<LessonCategory>;
+  onToggle: (c: LessonCategory) => void;
+  empty: string;
+}) {
+  // Every type, "other" included, so no template can go missing from the list.
+  const groups = (Object.keys(CATEGORY_STYLE) as LessonCategory[])
+    .map((category) => ({ category, items: lessons.filter((l) => l.category === category) }))
+    .filter((g) => g.items.length > 0);
+  if (groups.length === 0) return <div className="mm-card mm-row mm-sub">{empty}</div>;
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {groups.map(({ category, items }) => {
+        const open = expanded.has(category);
+        return (
+          <section key={category} className="mm-card mm-divided" style={{ borderRadius: 18, overflow: "hidden" }}>
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => onToggle(category)}
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", minHeight: 48, border: "none", background: `${CATEGORY_STYLE[category].color}1F`, color: "var(--soy)", font: "inherit", textAlign: "left", cursor: "pointer" }}
+            >
+              <CategoryTile category={category} />
+              <span style={{ flex: 1, fontSize: 15, fontWeight: 800 }}>{CATEGORY_STYLE[category].label}</span>
+              <span style={{ fontSize: 13, color: "var(--muted)" }}>{items.length}</span>
+              <span style={{ display: "flex", transform: open ? "rotate(180deg)" : undefined }}>
+                <ChevronDown size={18} color="#8C7768" strokeWidth={2.4} />
+              </span>
+            </button>
+            {open &&
+              items.map((l) => (
+                <Link
+                  key={l.id}
+                  href={`/briefings/${l.id}`}
+                  style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 12px", minHeight: 44, textDecoration: "none", color: "var(--soy)" }}
+                >
+                  <span style={{ width: 32, display: "flex", justifyContent: "center" }}>
+                    <ChevronRight size={16} color="#8C7768" strokeWidth={2.4} />
+                  </span>
+                  <span style={{ flex: 1, fontSize: 15, fontWeight: 700 }}>{l.title}</span>
+                  {l.status === "draft" && <Pill tone="draft">Draft</Pill>}
+                  {l.questionsForOwner.length > 0 && <Pill tone="warn">{l.questionsForOwner.length} ?</Pill>}
+                </Link>
+              ))}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+// "other" is not offered: it matches no mistake. The AI may still assign it.
+const CATEGORIES = (Object.keys(CATEGORY_STYLE) as LessonCategory[]).filter((c) => c !== "other");
 
 function NewTemplateSheet({ onClose: done }: { onClose: () => void }) {
   const { closing, close: onClose } = useAnimatedClose(done);
@@ -73,8 +124,6 @@ function NewTemplateSheet({ onClose: done }: { onClose: () => void }) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [category, setCategory] = useState<LessonCategory>();
-  const [mistakeTypeId, setMistakeTypeId] = useState<string>();
-  const stall = useLoad(() => api<StallData>("/api/stall"), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -82,7 +131,7 @@ function NewTemplateSheet({ onClose: done }: { onClose: () => void }) {
     setBusy(true);
     setError(undefined);
     try {
-      const lesson = await api<Lesson>("/api/lessons/generate", { method: "POST", body: { text: text.trim(), category, mistakeTypeId } });
+      const lesson = await api<Lesson>("/api/lessons/generate", { method: "POST", body: { text: text.trim(), category } });
       refresh();
       router.push(`/briefings/${lesson.id}`);
     } catch (e) {
@@ -115,46 +164,32 @@ function NewTemplateSheet({ onClose: done }: { onClose: () => void }) {
             onChange={(e) => setText(e.target.value)}
             placeholder="Say it the way you'd tell a new worker."
           />
-          <span style={{ fontSize: 12, color: "var(--muted)" }}>Tip: tap the mic on your phone keyboard to speak instead of typing.</span>
         </label>
+        <MicButton onText={(said) => setText((t) => (t.trim() ? `${t.trim()} ${said}` : said))} />
         <div className="mm-field">
-          <span className="mm-label">Type (optional)</span>
+          <span className="mm-label">Type</span>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
             {CATEGORIES.map((c) => {
-              const { Icon, label } = CATEGORY_STYLE[c];
+              const { label } = CATEGORY_STYLE[c];
               return (
                 <button
                   key={c}
                   type="button"
                   className="mm-choice"
-                  style={{ height: 64, fontSize: 13 }}
+                  style={{ height: 76, fontSize: 13 }}
                   aria-pressed={category === c}
-                  onClick={() => setCategory(category === c ? undefined : c)}
+                  onClick={() => setCategory(c)}
                 >
-                  <Icon size={20} />
+                  <CategoryTile category={c} />
                   {label}
                 </button>
               );
             })}
           </div>
         </div>
-        {(stall.data?.mistakeTypes.length ?? 0) > 0 && (
-          <label className="mm-field">
-            <span className="mm-label">Fixes a mistake (optional)</span>
-            <select className="mm-input" value={mistakeTypeId ?? ""} onChange={(e) => setMistakeTypeId(e.target.value || undefined)}>
-              <option value="">None</option>
-              {stall.data!.mistakeTypes.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <div className="mm-note">MiaoMiao writes short steps from this. If a time, price or amount is missing, it asks you instead of guessing.</div>
         <ErrorBox error={error} />
-        <button type="button" className="mm-btn-primary" disabled={!text.trim() || busy} onClick={generate}>
-          {busy ? "Writing steps… (up to 30 s)" : error ? "Try again" : "Make steps"}
+        <button type="button" className="mm-btn-primary" disabled={!text.trim() || !category || busy} onClick={generate}>
+          {busy ? "Writing steps… (up to 30 s)" : "Confirm"}
         </button>
       </div>
     </div>

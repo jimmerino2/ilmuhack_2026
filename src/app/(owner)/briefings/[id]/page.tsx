@@ -6,11 +6,12 @@ import { useParams, useRouter } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 import { SpeakButton } from "@/components/SpeakButton";
 import { Cat } from "@/components/Cat";
-import { BackIcon, CategoryTile, CATEGORY_STYLE, CloseIcon, PlusIcon } from "@/components/icons";
+import { BackIcon, CategoryTile, CATEGORY_STYLE, TrashIcon } from "@/components/icons";
+import { MicButton } from "@/components/owner/MicButton";
 import { useAction, useLoad, useOwner } from "@/components/owner/OwnerProvider";
 import { ErrorBox, Loading, Pill, type Lesson, type StallData, type WorkerWithStatus } from "@/components/owner/ui";
 import type { SpeakableLesson } from "@/lib/speech";
-import type { Lang, LessonCategory } from "@/types";
+import type { Lang } from "@/types";
 
 // useParams is request data: under Cache Components it must sit inside Suspense.
 export default function LessonPage() {
@@ -70,8 +71,6 @@ function Editor({
   const { api, refresh } = useOwner();
   const router = useRouter();
   const [title, setTitle] = useState(lesson.title);
-  const [steps, setSteps] = useState(lesson.steps.map((s) => ({ text: s.text, icon: s.icon, imageUrl: s.imageUrl })));
-  const [category, setCategory] = useState<LessonCategory>(lesson.category);
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -79,8 +78,8 @@ function Editor({
   const langs = [...new Set(active.map((w) => w.language))].filter((l) => l !== "en");
   const langInfo = (code: string) => stall.languages.find((l) => l.code === code);
   const mistake = stall.mistakeTypes.find((m) => m.id === lesson.mistakeTypeId);
-  const dirty = category !== lesson.category || title.trim() !== lesson.title || JSON.stringify(steps.map((s) => s.text.trim())) !== JSON.stringify(lesson.steps.map((s) => s.text));
-  const valid = title.trim() && steps.length > 0 && steps.every((s) => s.text.trim());
+  const dirty = title.trim() !== lesson.title;
+  const valid = title.trim();
 
   async function run(what: string, fn: () => Promise<unknown>) {
     setBusy(what);
@@ -99,7 +98,7 @@ function Editor({
     run("save", () =>
       api(`/api/lessons/${lesson.id}`, {
         method: "PATCH",
-        body: { title: title.trim(), category, steps: steps.map((s) => ({ ...s, text: s.text.trim() })) },
+        body: { title: title.trim() },
       }),
     );
   const publish = () => run("publish", () => api(`/api/lessons/${lesson.id}/publish`, { method: "POST" }));
@@ -125,8 +124,6 @@ function Editor({
         {lesson.status === "draft" ? <Pill tone="draft">Draft</Pill> : <Pill tone="ok">Published</Pill>}
       </div>
 
-      {lesson.questionsForOwner.length > 0 && <Questions lesson={lesson} />}
-
       <div className="mm-field">
         <span className="mm-label">View as</span>
         <Tabs label="View as">
@@ -151,58 +148,23 @@ function Editor({
             <span className="mm-label-sm">Title</span>
             <input className="mm-input" value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
-          <div role="radiogroup" aria-label="Type" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {(Object.keys(CATEGORY_STYLE) as LessonCategory[]).map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={category === c}
-                onClick={() => setCategory(c)}
-                className="mm-pill"
-                style={{ border: "none", cursor: "pointer", padding: "6px 10px", background: category === c ? CATEGORY_STYLE[c].color : "var(--line-2)", color: category === c ? "#fff" : "var(--soy)" }}
-              >
-                {CATEGORY_STYLE[c].label}
-              </button>
-            ))}
-          </div>
-          <span style={{ fontSize: 12, color: "var(--muted)" }}>Keep each step under 10 words, one action each.</span>
-          {steps.map((s, i) => (
-            <StepRow key={i} no={i + 1} icon={s.icon}>
-              <textarea
-                className="mm-textarea"
-                aria-label={`Step ${i + 1}`}
-                rows={2}
-                value={s.text}
-                onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
-                style={{ border: "none", padding: 0, fontSize: 15, resize: "none" }}
-              />
-              {steps.length > 1 && (
-                <button
-                  type="button"
-                  aria-label={`Remove step ${i + 1}`}
-                  className="mm-icon-btn"
-                  style={{ width: 32, height: 32, color: "var(--faint)" }}
-                  onClick={() => setSteps(steps.filter((_, j) => j !== i))}
-                >
-                  <CloseIcon size={16} strokeWidth={2.4} />
-                </button>
-              )}
+          {lesson.steps.map((step) => (
+            <StepRow key={step.stepNo} no={step.stepNo} icon={step.icon}>
+              <span style={{ flex: 1, fontSize: 15, lineHeight: 1.4 }}>{step.text}</span>
             </StepRow>
           ))}
-          <button type="button" className="mm-btn-outline" style={{ flex: "none" }} onClick={() => setSteps([...steps, { text: "", icon: undefined, imageUrl: undefined }])}>
-            <PlusIcon size={18} strokeWidth={2.6} />
-            Add step
-          </button>
         </div>
       ) : (
         <Translation lesson={lesson} lang={lang} />
       )}
       </TabPanel>
 
+      {/* Always below the steps. Steps are not typed over: this is how a wrong one gets fixed. */}
+      <Reply lesson={lesson} />
+
       <ErrorBox error={error} />
       <div style={{ flex: 1 }} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div className="mm-btn-row" style={{ justifyContent: "flex-end" }}>
         {lang === "src" && (dirty || lesson.status === "published") && (
           <button type="button" className="mm-btn-primary" disabled={!dirty || !valid || !!busy} onClick={save}>
             {busy === "save" ? (lesson.status === "published" ? "Saving and translating…" : "Saving…") : "Save"}
@@ -210,16 +172,11 @@ function Editor({
         )}
         {lesson.status === "draft" && !dirty && (
           <button type="button" className="mm-btn-primary" disabled={!!busy} onClick={publish}>
-            {busy === "publish" ? "Translating…" : "Publish to workers"}
+            {busy === "publish" ? "Translating…" : "Publish"}
           </button>
         )}
-        <button
-          type="button"
-          onClick={remove}
-          disabled={!!busy}
-          style={{ height: 44, border: "none", background: "transparent", color: "var(--chilli-ink)", fontWeight: 800, fontSize: 15, cursor: "pointer" }}
-        >
-          Delete template
+        <button type="button" className="mm-link-btn danger" aria-label="Delete template" title="Delete template" disabled={!!busy} onClick={remove}>
+          <TrashIcon size={22} />
         </button>
       </div>
     </>
@@ -285,40 +242,40 @@ function LangTab({
   );
 }
 
-// Facts the AI would not guess. Answers go to POST /answer, which rewrites the lesson as a draft.
-function Questions({ lesson }: { lesson: Lesson }) {
+// One spoken or typed reply covers every question the AI would not guess, or asks for a change.
+// POST /answer rewrites the lesson as a draft.
+function Reply({ lesson }: { lesson: Lesson }) {
   const { api } = useOwner();
   const { busy, error, run } = useAction();
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const filled = lesson.questionsForOwner.filter((q) => answers[q]?.trim());
+  const [reply, setReply] = useState("");
+  const questions = lesson.questionsForOwner;
 
-  const send = () =>
-    run("answer", () =>
-      api(`/api/lessons/${lesson.id}/answer`, {
-        method: "POST",
-        body: { answers: filled.map((q) => ({ question: q, answer: answers[q].trim() })) },
-      }),
-    );
+  const send = () => run("answer", () => api(`/api/lessons/${lesson.id}/answer`, { method: "POST", body: { reply: reply.trim() } }));
 
   return (
     <div className="mm-note" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <strong>MiaoMiao didn&apos;t guess these. Answer what you can:</strong>
-      {lesson.questionsForOwner.map((q) => (
-        <label key={q} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: 14 }}>{q}</span>
-          <input
-            className="mm-input"
-            style={{ height: 40, fontSize: 15 }}
-            value={answers[q] ?? ""}
-            onChange={(e) => setAnswers({ ...answers, [q]: e.target.value })}
-          />
-        </label>
-      ))}
+      <strong>{questions.length ? "Answer all at once:" : "Something to change?"}</strong>
+      {questions.length > 0 && (
+        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>
+          {questions.map((q) => (
+            <li key={q}>{q}</li>
+          ))}
+        </ul>
+      )}
+      <MicButton onText={(said) => setReply((t) => (t.trim() ? `${t.trim()} ${said}` : said))} />
+      <textarea
+        className="mm-textarea"
+        rows={2}
+        aria-label={questions.length ? "Your answers" : "What to change"}
+        placeholder="Speak, or type here."
+        value={reply}
+        onChange={(e) => setReply(e.target.value)}
+      />
       <ErrorBox error={error} />
-      <button type="button" className="mm-btn-outline" style={{ flex: "none" }} disabled={!filled.length || !!busy} onClick={send}>
-        {busy ? "Rewriting the steps…" : error ? "Try again" : `Update steps with ${filled.length || ""} answer${filled.length === 1 ? "" : "s"}`}
+      <button type="button" className="mm-btn-outline" style={{ flex: "none" }} disabled={!reply.trim() || !!busy} onClick={send}>
+        {busy ? "Rewriting the steps…" : "Update steps"}
       </button>
-      {lesson.status === "published" && filled.length > 0 && (
+      {lesson.status === "published" && reply.trim() && (
         <span style={{ fontSize: 12 }}>The lesson goes back to draft. Publish again after checking it.</span>
       )}
     </div>

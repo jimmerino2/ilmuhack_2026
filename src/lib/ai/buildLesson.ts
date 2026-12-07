@@ -83,7 +83,9 @@ export async function buildLesson(
     check: lessonLanguageProblems,
     returnOnCheckFailure: true, // dish names are then fixed deterministically; the owner reviews the draft anyway
   });
-  const draft = fixDishNames(hint?.category ? { ...raw, category: hint.category } : raw);
+  const fixed = fixDishNames(hint?.category ? { ...raw, category: hint.category } : raw);
+  // Menu upkeep is not part of a lesson; the prompt says so, but the model still asks.
+  const draft = { ...fixed, questionsForOwner: fixed.questionsForOwner.filter((q) => !/\bmenu\b/i.test(q)) };
   const grounded = await withSelfCheck(withGroundingQuestions(draft, instruction, profile), instruction, profile);
   return { ...grounded, sourceLang: asLang(raw.sourceLang, instruction) };
 }

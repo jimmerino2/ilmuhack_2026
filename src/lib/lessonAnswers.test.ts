@@ -63,3 +63,12 @@ describe("answeredOnly", () => {
     expect(answeredOnly(answers)[0].question).toBe("which vegetables does staff prep?");
   });
 });
+
+describe("mergeAnsweredLesson with one free-form reply", () => {
+  it("keeps only the questions the new draft still lists", () => {
+    const reply = [{ question: "Reply to: all", answer: "Bean sprouts, 3 times" }];
+    const patch = mergeAnsweredLesson(lesson, reply, draft, "2026-12-07T10:00:00Z", { openFromDraft: true });
+    expect(patch.questionsForOwner).toEqual(draft.questionsForOwner);
+    expect(patch.status).toBe("draft");
+  });
+});

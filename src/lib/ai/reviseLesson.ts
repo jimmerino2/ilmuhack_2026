@@ -11,7 +11,9 @@ export interface OwnerAnswer {
 }
 
 const TASK = `You wrote a draft lesson and asked the owner questions. Rewrite the lesson using the owner's answers.
-Use the answers as facts. Keep everything else that is still correct. Ask only questions that are still open.
+Use the answers as facts. Keep everything else that is still correct.
+One reply may answer several questions at once, and may ask to change or remove steps: do as it says.
+Do not ask anything more: return an empty questions_for_owner. If a fact is still missing, leave it out of the steps.
 Write title and text in English; title_zh and text_zh are the same in Traditional Chinese (as on the menu) for the owner.
 When a step mentions a menu dish, write BOTH its names exactly as on the menu, e.g. "怡保滑雞飯 Ipoh Chicken Rice".
 Return JSON: {"title": string, "title_zh": string, "category": "hygiene"|"serving"|"prep"|"cleaning"|"pricing"|"other",
@@ -49,5 +51,8 @@ export async function reviseLesson(lesson: Lesson, answers: OwnerAnswer[], profi
     check: dishNameProblems,
     returnOnCheckFailure: true,
   });
-  return withGroundingQuestions(fixDishNames(draft), instructionWithAnswers(lesson.sourceText, answers), profile);
+  // Questions are asked only when a template is first made. The one exception is a number or Chinese
+  // term the AI added that nobody gave it: that must not be published unnoticed.
+  const quiet = { ...fixDishNames(draft), questionsForOwner: [] };
+  return withGroundingQuestions(quiet, instructionWithAnswers(lesson.sourceText, answers), profile);
 }

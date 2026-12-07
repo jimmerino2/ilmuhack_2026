@@ -77,10 +77,7 @@
         }
       }
     ],
-    "questionsForOwner": [
-      "When must staff put on the full hygiene kit (on arrival, before prep, before serving)?",
-      "When must gloves be changed?"
-    ],
+    "questionsForOwner": [],
     "createdAt": "2026-12-03T00:00:00+08:00"
   },
   {
@@ -161,11 +158,7 @@
         }
       }
     ],
-    "questionsForOwner": [
-      "Where do the numbered cups go (customer table or counter)?",
-      "Who puts the clip on the plate, and what should staff do if a clip is missing?",
-      "What should staff do if the soundbox amount is different from the price clip?"
-    ],
+    "questionsForOwner": [],
     "createdAt": "2026-12-03T00:00:00+08:00"
   },
   {
@@ -255,9 +248,7 @@
         }
       }
     ],
-    "questionsForOwner": [
-      "How can staff tell 滑雞 from 雞絲 on the plate (what does each look like)?"
-    ],
+    "questionsForOwner": [],
     "createdAt": "2026-12-03T00:00:00+08:00"
   },
   {
@@ -302,13 +293,7 @@
         }
       }
     ],
-    "questionsForOwner": [
-      "Which vegetables does staff prep?",
-      "How should they be washed (how many times)?",
-      "How should each vegetable be cut (size, shape)?",
-      "What time does prep start, and how much is needed each day?",
-      "Where do cut vegetables go afterwards?"
-    ],
+    "questionsForOwner": [],
     "createdAt": "2026-12-03T00:00:00+08:00"
   },
   {
@@ -352,12 +337,7 @@
         }
       }
     ],
-    "questionsForOwner": [
-      "Which poultry does staff prep (whole chicken, parts)?",
-      "How should it be washed and cut?",
-      "Where and at what temperature is raw poultry kept, and for how long?",
-      "Must poultry use a separate board and knife from vegetables?"
-    ],
+    "questionsForOwner": [],
     "createdAt": "2026-12-03T00:00:00+08:00"
   },
   {
@@ -402,11 +382,7 @@
         }
       }
     ],
-    "questionsForOwner": [
-      "What exactly must staff wash and clean (tables, floor, equipment)?",
-      "What soap or cleaner should they use?",
-      "When must cleaning be done (during service, at closing)?"
-    ],
+    "questionsForOwner": [],
     "createdAt": "2026-12-03T00:00:00+08:00"
   }
 ]

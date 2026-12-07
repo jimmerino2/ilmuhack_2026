@@ -2,6 +2,7 @@
 //   pnpm ai-check
 // Cost per run with real keys: ~9 LLM calls (+1 vision if MENU_IMAGE or docs/menu.jpg exists),
 // all with short inputs; TTS only if a TTS key is set. Writes MP3s and report.json to ./tmp-audio (gitignored).
+import { sttIsMock } from "@/lib/ai/transcribe";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { buildLesson } from "@/lib/ai/buildLesson";
@@ -46,7 +47,7 @@ async function main() {
   mkdirSync(OUT, { recursive: true });
   const modes = {
     llm: isMock() ? "mock" : `live (${model()}, vision ${visionModel()})`,
-    stt: isMock("STT_API_KEY") ? "mock" : "live",
+    stt: sttIsMock() ? "mock" : "live",
     tts: ttsIsMock() ? "none (browser speech)" : `live (${LANGS.concat("en").map((l) => `${l}:${ttsProviderFor(l) ?? "none"}`).join(" ")})`,
   };
   console.log("modes:", JSON.stringify(modes));

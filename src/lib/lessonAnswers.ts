@@ -9,12 +9,21 @@ const qKey = (q: string) => q.trim().toLowerCase().replace(/\s+/g, " ");
 export const answeredOnly = (answers: OwnerAnswer[]) =>
   answers.filter((a) => a.question.trim() && a.answer.trim()).map((a) => ({ question: a.question.trim(), answer: a.answer.trim() }));
 
-export function mergeAnsweredLesson(lesson: Lesson, answers: OwnerAnswer[], draft: LessonDraft, now: string): Partial<Lesson> {
+// openFromDraft: a free-form reply closes all the earlier questions; only what the new draft
+// flags is left.
+export function mergeAnsweredLesson(
+  lesson: Lesson,
+  answers: OwnerAnswer[],
+  draft: LessonDraft,
+  now: string,
+  { openFromDraft = false } = {},
+): Partial<Lesson> {
   const answered = answeredOnly(answers);
   const done = new Set(answered.map((a) => qKey(a.question)));
   const seen = new Set<string>();
   // Open questions = old unanswered ones + any new ones, minus everything just answered, no duplicates.
-  const questionsForOwner = [...lesson.questionsForOwner, ...draft.questionsForOwner].filter((q) => {
+  const asked = openFromDraft ? draft.questionsForOwner : [...lesson.questionsForOwner, ...draft.questionsForOwner];
+  const questionsForOwner = asked.filter((q) => {
     const k = qKey(q);
     if (done.has(k) || seen.has(k)) return false;
     seen.add(k);

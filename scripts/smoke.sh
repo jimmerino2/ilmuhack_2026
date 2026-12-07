@@ -54,6 +54,7 @@ status "GET /api/auth/check without token -> 401" 401 "$BASE/api/auth/check"
 status "POST /api/auth/login with wrong details -> 401" 401 -X POST "$BASE/api/auth/login" \
   -H "content-type: application/json" -d '{"phone":"0","key":"wrong"}'
 check "POST /api/auth/demo" POST /api/auth/demo "" none
+status "POST /api/transcribe without token -> 401" 401 -X POST "$BASE/api/transcribe"
 
 check "GET /api/stall" GET /api/stall
 check "GET /api/workers" GET /api/workers

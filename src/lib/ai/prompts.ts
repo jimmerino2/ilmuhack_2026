@@ -20,6 +20,10 @@ export function systemPrompt(task: string, profile: StallFile = stallFile): stri
 
 RULES:
 ${GROUNDING_RULES}
+Questions for the owner: only the most important, at most 3, max 8 words each.
+Ask only for a detail a worker needs to carry out THIS instruction. If none is missing, ask nothing.
+Never ask the owner to confirm anything the Stall Profile already states.
+Never ask about the menu, stall setup or the profile's openQuestions.
 
 STALL PROFILE (the only source of stall facts):
 ${profileText(profile)}`;

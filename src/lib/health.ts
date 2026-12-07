@@ -1,4 +1,5 @@
 import { isMock } from "@/lib/ai/provider";
+import { sttIsMock } from "@/lib/ai/transcribe";
 import { ttsIsMock, ttsProviders } from "@/lib/ai/tts";
 import * as store from "./store";
 import { isLive } from "./whatsapp";
@@ -17,7 +18,7 @@ export async function health() {
   return {
     ok: storeOk,
     store: { driver, ok: storeOk, ...(storeError && { error: storeError }) },
-    mock: { llm: isMock(), stt: isMock("STT_API_KEY"), tts: ttsIsMock(), whatsapp: !isLive() },
+    mock: { llm: isMock(), stt: sttIsMock(), tts: ttsIsMock(), whatsapp: !isLive() },
     ttsProviders: ttsProviders(),
   };
 }

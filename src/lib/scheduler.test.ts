@@ -24,10 +24,26 @@ const base: SchedulerContext = {
   today: "2026-12-08",
   lessons: [lesson("l_a"), lesson("l_bb"), lesson("l_ccc"), lesson("l_cup", { isStarter: true, starterOrder: 2 }), lesson("l_hyg", { isStarter: true, starterOrder: 1 })],
   pins: [], mistakes: [], briefings: [],
-  mistakeTypes: [{ id: "wrong_customer", lessonId: "l_cup" }],
+  mistakeTypes: [{ id: "wrong_customer", category: "serving", lessonId: "l_cup" }],
 };
 
 describe("pickLesson", () => {
+  it("2. the owner's newest published lesson of that type beats the built-in one", () => {
+    const own = (id: string, createdAt: string, extra: Partial<Lesson> = {}) =>
+      lesson(id, { category: "serving", createdAt, ...extra });
+    const ctx = {
+      ...base,
+      lessons: [
+        ...base.lessons,
+        own("l_old", "2026-12-02T00:00:00Z"),
+        own("l_new", "2026-12-03T00:00:00Z"),
+        own("l_draft", "2026-12-04T00:00:00Z", { status: "draft" }),
+      ],
+      mistakes: [mistake()],
+    };
+    expect(pickLesson(worker, ctx)).toEqual({ lessonId: "l_new", reason: "mistake" });
+  });
+
   it("1. pin covering today wins over everything", () => {
     const ctx = {
       ...base,

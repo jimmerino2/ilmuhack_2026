@@ -1,4 +1,4 @@
-import { validation } from "../api";
+import { ApiError, validation } from "../api";
 import { client, isMock, timed } from "./provider";
 
 // Whisper-style APIs pick the decoder from the FILE NAME, so every upload is renamed to a
@@ -29,17 +29,40 @@ export function normalizeAudioFile(file: File): File {
   return new File([file], `audio.${kind}`, { type: mime || `audio/${kind}` });
 }
 
-// Speech-to-text for owner voice notes.
+const elevenKey = () => process.env.ELEVENLABS_API_KEY?.trim();
+
+export const sttIsMock = () => !elevenKey() && isMock("STT_API_KEY");
+
+// The language is auto-detected, because owners mix English, Malay and Chinese.
+async function elevenLabs(file: File, key: string): Promise<string> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("model_id", "scribe_v2");
+  form.append("tag_audio_events", "false"); // no "(laughter)" inside a food rule
+  const res = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
+    method: "POST",
+    headers: { "xi-api-key": key },
+    body: form,
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (!res.ok) throw new ApiError("AI_ERROR", `Speech-to-text failed (HTTP ${res.status})`, 502);
+  return ((await res.json()) as { text?: string }).text ?? "";
+}
+
+async function openAiCompatible(file: File): Promise<string> {
+  const res = await client("STT_API_KEY").audio.transcriptions.create({ model: process.env.STT_MODEL || "whisper-1", file });
+  return res.text;
+}
+
+// Speech-to-text for owner voice notes. ElevenLabs first: the LLM provider has no speech endpoint.
 export async function transcribe(audio: File): Promise<string> {
   const file = normalizeAudioFile(audio); // checked in mock mode too, so the frontend sees format errors early
-  if (isMock("STT_API_KEY")) {
+  if (sttIsMock()) {
     // Mock text is a fact from the Stall Profile (§4 Serving system), so it never invents rules.
     return "Put the clip on the plate so staff know which cup number gets which dish.";
   }
-  const res = await timed("transcribe", () =>
-    client("STT_API_KEY").audio.transcriptions.create({ model: process.env.STT_MODEL || "whisper-1", file }),
-  );
-  const text = res.text.trim();
+  const key = elevenKey();
+  const text = (await timed("transcribe", () => (key ? elevenLabs(file, key) : openAiCompatible(file)))).trim();
   if (!text) throw validation("No speech found in the recording");
   return text;
 }

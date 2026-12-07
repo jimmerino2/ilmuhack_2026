@@ -8,7 +8,7 @@ export interface SchedulerContext {
   pins: Pin[];
   mistakes: Mistake[];
   briefings: Briefing[]; // today's briefing for this worker (if any) is ignored
-  mistakeTypes: Pick<MistakeType, "id" | "lessonId">[];
+  mistakeTypes: Pick<MistakeType, "id" | "category" | "lessonId">[];
 }
 
 export interface LessonPick {
@@ -74,7 +74,12 @@ function pickByNeed(
     .filter((m) => m.workerId === worker.id && m.confirmed && m.date >= since)
     .sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))[0];
   if (mistake) {
-    const lessonId = ctx.mistakeTypes.find((t) => t.id === mistake.mistakeTypeId)?.lessonId;
+    const type = ctx.mistakeTypes.find((t) => t.id === mistake.mistakeTypeId);
+    // The owner's own rule beats the built-in lesson; the newest one if there are several.
+    const own = [...published.values()]
+      .filter((l) => !l.isStarter && l.category === type?.category)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    const lessonId = own?.id ?? type?.lessonId;
     if (isUsable(lessonId)) return { lessonId, reason: "mistake" };
   }
 

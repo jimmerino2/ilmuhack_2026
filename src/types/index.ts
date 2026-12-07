@@ -141,7 +141,8 @@ export interface HygieneItem {
 export interface MistakeType {
   id: string;
   label: string;
-  lessonId: string;
+  category: LessonCategory; // an owner lesson of this type replaces lessonId
+  lessonId: string; // the built-in lesson
 }
 
 // Runtime collections handled by lib/store.ts (§2)
